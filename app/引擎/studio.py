@@ -113,6 +113,11 @@ def render(args):
  ass,plan=design(rows,p,ref,names)
 
  out=Path('输出')/(client+'-'+time.strftime('%Y%m%d-%H%M%S')+'-'+str(time.time_ns()%100000))
+ if getattr(args,'delivery',''):
+  if not re.fullmatch(r'[\w-]{1,32}-\d{8}-\d{6}-\d{3}',args.delivery):raise ValueError('无效的成品目录名')
+  parent=Path('工作台/任务')/Path(args.srt).parent.name/'草稿渲染' if args.draft else Path('输出')
+  if args.draft and not re.fullmatch('[0-9a-f]{18}',Path(args.srt).parent.name):raise ValueError('无效任务')
+  out=parent/args.delivery
  out.mkdir(parents=True)
  if args.brand:
   import brand
@@ -145,6 +150,7 @@ if __name__=='__main__':
  parser.add_argument('--brand',action='store_true')
  parser.add_argument('--title')
  parser.add_argument('--subtitle')
+ parser.add_argument('--delivery',default='')
  parser.add_argument('--draft',action='store_true')
  parser.add_argument('--plan',action='store_true')
  parser.add_argument('--strict',action='store_true')

@@ -218,6 +218,13 @@ def compose(job,main,cuts):
  (job/'clips.txt').write_text('\n'.join(clips),encoding='utf8');(job/'字幕.srt').write_text('\n'.join(sub),encoding='utf8')
  run('-f','concat','-safe','1','-i',job/'clips.txt','-c','copy',job/'初剪.mp4')
  return job/'初剪.mp4'
+def delivery_name(job):
+ state=job/'state.json'
+ number=json.loads(state.read_text(encoding='utf8')).get('taskNo','') if state.exists() else ''
+ if not number:return ''
+ if not re.fullmatch(r'[\w-]{1,32}',number):raise ValueError('任务编号无效')
+ return number+'-'+time.strftime('%Y%m%d-%H%M%S')+'-'+str(time.time_ns()//1000000%1000).zfill(3)
+
 def make(folder,title,job,report):
  fs=files(folder);main,cuts,sub=plan(folder,title,fs,job,report)
  report(48,'正在拼接口播与产品镜头')
@@ -225,6 +232,8 @@ def make(folder,title,job,report):
  report(55,'正在柔化人声、平衡配乐和设置音效')
  audio=web_mix(v)
  cmd=[sys.executable,'引擎/studio.py','--brand','--video',v,'--audio',audio,'--srt',job/'字幕.srt','--title',title,'--subtitle',sub]
+ name=delivery_name(job)
+ if name:cmd+=['--delivery',name]
  def build(flags):
   with (job/'制作.log').open('ab') as log:
    return Path(sp.check_output(cmd+flags,stderr=log,env={**os.environ,'PYTHONUTF8':'1'},creationflags=getattr(sp,'CREATE_NO_WINDOW',0)).decode().strip().splitlines()[-1])
@@ -234,6 +243,8 @@ def make(folder,title,job,report):
  report(90,'正在打包剪映工程')
  draft=build(['--draft'])
  if not movie.is_file() or not (draft/'draft_content.json').exists():raise ValueError('未找到完整的交付文件')
- shutil.make_archive(str(job/'剪映草稿'),'zip',draft.parent,draft.name)
- return movie.resolve(),job/'剪映草稿.zip'
+ target=movie.parent if name else job
+ if name:shutil.copy2(job/'封面.jpg',target/'封面.jpg')
+ shutil.make_archive(str(target/'剪映草稿'),'zip',draft.parent,draft.name)
+ return movie.resolve(),(target/'剪映草稿.zip').resolve()
 
