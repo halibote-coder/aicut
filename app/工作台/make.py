@@ -136,6 +136,7 @@ def make(folder,title,job,report):
    return Path(sp.check_output(cmd+flags,stderr=log,env={**os.environ,'PYTHONUTF8':'1'},creationflags=getattr(sp,'CREATE_NO_WINDOW',0)).decode().strip().splitlines()[-1])
  report(62,'正在合成封面和 4K 字幕')
  movie=build([])/'__BRAND__动态版.mp4'
+ run('-i',movie,'-frames:v','1','-q:v','1',job/'封面.jpg')
  report(90,'正在打包剪映工程')
  draft=build(['--draft'])
  if not movie.is_file() or not (draft/'draft_content.json').exists():raise ValueError('未找到完整的交付文件')

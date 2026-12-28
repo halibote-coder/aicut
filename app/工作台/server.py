@@ -56,19 +56,19 @@ class H(BaseHTTPRequestHandler):
   if u.path=='/':return self.send((W/'index.html').read_bytes().replace(b'__TOKEN__',token.encode()),200,'text/html')
   if u.path=='/jobs':
    with lock:items=list(jobs.values())[::-1]
-   return self.send([{**{k:j[k] for k in ['id','title','pct','msg']},'ready':all(Path(j.get(k,'')).is_file() for k in ['video','draft'])} for j in items])
+   return self.send([{**{k:j[k] for k in ['id','title','pct','msg']},'cover':(tasks/j['id']/'封面.jpg').is_file(),'ready':all(Path(j.get(k,'')).is_file() for k in ['video','draft'])} for j in items])
   try:
    _,key,kind=u.path.split('/')
-   if kind not in ('video','draft'):raise KeyError()
-   path=Path(jobs[key][kind]);size=path.stat().st_size
+   if key not in jobs or kind not in ('video','draft','cover'):raise KeyError()
+   path=tasks/key/'封面.jpg' if kind=='cover' else Path(jobs[key][kind]);size=path.stat().st_size
   except Exception:return self.send_error(404)
   start,end=0,size-1;rg=re.fullmatch(r'bytes=(\d+)-(\d*)',self.headers.get('Range',''))
   if rg:start=int(rg[1]);end=min(end,int(rg[2] or end))
   if start>end:return self.send_error(416)
   self.send_response(206 if rg else 200);self.send_header('Accept-Ranges','bytes')
   if rg:self.send_header('Content-Range',f'bytes {start}-{end}/{size}')
-  ext='mp4' if kind=='video' else 'zip'
-  self.send_header('Content-Type','video/mp4' if kind=='video' else 'application/zip')
+  ext='jpg' if kind=='cover' else 'mp4' if kind=='video' else 'zip'
+  self.send_header('Content-Type','image/jpeg' if kind=='cover' else 'video/mp4' if kind=='video' else 'application/zip')
   if u.query=='download':self.send_header('Content-Disposition',f'attachment; filename="Yingzhi-{key}.{ext}"')
   self.send_header('Content-Length',str(end-start+1));self.end_headers()
   try:
