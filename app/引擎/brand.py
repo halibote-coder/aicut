@@ -45,11 +45,25 @@ def package(args,out,ass,plan):
  def txt(y,sz,s,b):
   return fr'Dialogue: 5,0:00:00.00,0:00:00.03,M,,0,0,0,,{{\an4\pos(102,{y})\fnMicrosoft YaHei\b{b}\fs{min(sz,int(570/sum(0.55 if c.isascii() else 1 for c in s)))}\bord1\shad3\c&HFFFFFF&}}{s}'
  result.extend([txt(973,82,title,1),txt(1076,53,sub,0),r'Dialogue: 4,0:00:00.00,0:00:00.03,M,,0,0,0,,{\an7\pos(79,895)\p1\bord0\shad0\c&HFFFFFF&}m 0 0 l 64 0 64 14 14 14 14 116 0 116'])
+ match=Path(args.srt).with_name('参考匹配.json')
+ if match.is_file():
+  st=read(match);cfg['reference']=st
+  result=result[:-3]
+  for text,subline in [(title,False),(sub,True)]:
+   x=360 if st['center'] else st['x'];anchor=5 if st['center'] else 4
+   y=st['sy' if subline else 'y'];font=st['subfont' if subline else 'font']
+   width=660 if st['center'] else 685-x
+   size=min(st['subsize' if subline else 'size'],int(width/max(1,sum(.55 if c.isascii() else 1 for c in text))))
+   color=st['subcolor' if subline else 'color'];color=color[4:]+color[2:4]+color[:2]
+   bold=int(not subline and st['bold'])
+   result.append(fr'Dialogue: 5,0:00:00.00,0:00:00.03,M,,0,0,0,,{{\an{anchor}\pos({x},{y})\fn{font}\b{bold}\fs{size}\bord1\shad3\c&H{color}&}}{text}')
  dump(out/'包装来源.json',dict(cover=cfg,title=title,subtitle=sub,motion=motion))
  return '\n'.join(result)+'\n'
 def render(args,out,vf):
  cfg=read(out/'包装来源.json')['cover'];lib=read('学习中心/动态排版.json')
  cmd=[ff,'-n','-v','error','-filter_complex_threads','3','-i',args.video,'-i',args.audio,'-t',str(cfg['frame']+0.04),'-i',args.video,'-ss',str(cfg['logoTime']),'-t','0.4','-i',cfg['logo']]
+ if 'reference' in cfg:
+  cmd[cmd.index(args.video,cmd.index(args.audio,8)+1)]=str(Path(args.srt).with_name('封面人物.png'))
  g="[2:v]scale=1080:1920,reverse,trim=end_frame=1,setpts=PTS-STARTPTS,setsar=1,format=yuv420p[photo];"
  g+="[3:v]trim=end_frame=1,setpts=PTS-STARTPTS,crop="+cfg['logoCrop']+",scale=374:254,format=yuva420p,lumakey=threshold=0.78:tolerance=0.36:softness=0.06,lut=y=58:u=150:v=107:a=val*0.76[mark];"
  g+="color=c=0x4296e9:s=1080x1920:r=30:d=0.04,format=yuva420p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='220*clip((Y-1120)/500,0,1)'[blue];[photo][blue]overlay[ph];[ph][mark]overlay=604:1466,setsar=1,settb=1/30,setpts=0[cover];"
