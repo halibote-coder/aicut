@@ -1,0 +1,153 @@
+from learn import *
+from fonts import inventory
+import re,argparse
+def read(path):return json.loads(Path(path).read_text(encoding='utf-8-sig'))
+def profile(client,version=None):
+ if version==0:return 0,read('模板/电影金.json')
+ d=db()
+ r=d.execute("SELECT id,params FROM revisions WHERE client=? "+("AND id=?" if version else "ORDER BY id DESC LIMIT 1"),(client,version) if version else (client,)).fetchone()
+ if version and not r:raise ValueError('版本不存在')
+ return (r[0],json.loads(r[1])) if r else (0,read('模板/电影金.json'))
+def update(client,note,changes,base=None):
+ parent,p=profile(client,base)
+ for k,v in changes.items():
+  if k=='original_color' and isinstance(v,bool):
+   p[k]=v
+   continue
+  if k=='rules' and isinstance(v,dict):
+   p[k]=v
+   continue
+  if k not in ('scale','contrast','saturation','pace') or not .65<=v<=1.4:raise ValueError(k)
+  p[k]=v
+ with db() as d:
+  row=d.execute('INSERT INTO revisions(client,parent,note,params) VALUES(?,?,?,?)',(client,parent,note,json.dumps(p,ensure_ascii=False)))
+ return row.lastrowid
+def parse(path):
+ blocks=re.split(r'\n\s*\n',Path(path).read_text(encoding='utf-8-sig').strip())
+ def sec(t):
+  h,m,s=re.split(':',t.replace(',','.'));return int(h)*3600+int(m)*60+float(s)
+ for block in blocks:
+  line=block.splitlines()
+  a,b=map(sec,line[1].split(' --> '))
+  if b<=a:raise ValueError(block)
+  yield a,b,''.join(line[2:])
+def stamp(t):
+ v=round(t*100);return f'{v//360000}:{v//6000%60:02d}:{v//100%60:02d}.{v%100:02d}'
+def design(rows,p,ref,names):
+ ass="""[Script Info]
+ScriptType: v4.00+
+PlayResX: 720
+PlayResY: 1280
+ScaledBorderAndShadow: yes
+WrapStyle: 2
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: M,Microsoft YaHei,56,&H00FFFFFF,&H00FFFFFF,&H6014110E,&H650D0A08,-1,0,0,0,100,100,1,0,1,1.6,3,5,0,0,0,1
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+ base=int(max(.59,min(.68,ref['gold_y']))*1280)
+ if ref.get('ocr_y'):base=int(.6*base+.4*1280*max(.55,min(.71,ref['ocr_y'])))
+ gap=max(1.25,min(4,ref['shot']*.7))/p['pace'];last=-10
+ plan=[]
+ def add(a,b,txt,x,y,size,role,move='up',gold=False):
+  nonlocal ass
+  txt=txt.replace('{','').replace('}','').replace('\\','')
+  font=names.get(p['fonts'][role]) or ('KaiTi' if role=='结尾' else 'SimSun' if role=='重点' else 'Microsoft YaHei')
+  size=int(min(size*p['scale'],(2*min(x,720-x)-32)/max(1,len(txt))))
+  col=p['gold'][4:]+p['gold'][2:4]+p['gold'][:2] if gold else 'F9FCFF'
+  rule=p.get('rules',{}).get(txt.replace(r'\N','\n'))
+  if rule:
+   rgb=rule['color'];col=rgb[4:]+rgb[2:4]+rgb[:2]
+   size=max(18,min(rule['size'],640//max(1,len(txt))))
+   pad=min(355,20+size*len(txt)//2)
+   x=max(pad,min(720-pad,rule['x']));y=max(85,min(1170,rule['y']))
+  pos=fr'\move({x},{y+24},{x},{y},0,160)'
+  if move=='slide':pos=fr'\move({x+205},{y},{x},{y},0,166)\blur9\t(0,190,\blur0)'
+  if move=='pop':pos=fr'\pos({x},{y})\fscx75\fscy75\t(0,120,\fscx107\fscy107)\t(120,240,\fscx100\fscy100)'
+  if move=='turn':pos=fr'\pos({x},{y})\frz-16\t(0,210,\frz0)'
+  if move=='vert':txt=r'\N'.join(txt)
+  bold=0 if role=='注释' else 1
+  ass+=fr'Dialogue: 0,{stamp(a)},{stamp(b)},M,,0,0,0,,{{{pos}\fn{font}\b{bold}\fs{size}\c&H{col}&\fad(48,70)}}{txt}'+'\n'
+  if role in ('重点','标题','结尾') and size>=85 and move!='vert':
+   right=min(640,x+int(size*len(txt)*.42));left=max(80,2*x-right)
+   ass+=fr'Dialogue: 1,{stamp(a+.08)},{stamp(b)},M,,0,0,0,,{{\an7\pos({left},{int(y+size*.6)})\p1\bord0\shad0\c&H{col}&\fscx1\t(0,310,\fscx100)\fad(60,110)}}m 0 0 l {right-left} 0 {right-left} 3 0 3'+'\n'
+  plan.append([round(a,3),b,txt,role,font,move,size])
+ for i,(a,b,s) in enumerate(rows):
+  k=next((v for v in sorted(p['keywords'],key=len,reverse=True) if s.endswith(v)),None)
+  if re.fullmatch(r'(告别了|迎来了|在)?20\d\d',s):
+   if s[:-4]:add(a,b,s[:-4],245,base-158,59,'注释')
+   add(a+.1,b,s[-4:],375,base-25,151,'标题','slide' if i else 'turn',i!=0)
+  elif k and a-last>=gap and b-a>.75:
+   last=a;pre=s[:-len(k)]
+   if pre:add(a,b,pre,305,base-130,50,'注释')
+   add(a+(.16 if pre else 0),b,k,360,base-22,105,'结尾' if i==len(rows)-1 else '重点','slide' if pre else 'pop',True)
+  else:
+   if len(s)>13:
+    mid=len(s)//2;add(a,b,s[:mid],360,base-72,52,'正文');s=s[mid:]
+   add(a,b,s,360,base,56,'正文')
+ return ass,plan
+def render(args):
+ client=args.client;home=Path('客户')/client
+ ref=read(home/'参考片分析.json')['median']
+ if (home/'文字轨迹.json').exists():
+  o=read(home/'文字轨迹.json')
+  if o['count']>=12:ref['ocr_y']=o['y']
+ rev,p=profile(client)
+ if p.get('original_color') and Path(args.video).resolve()==ROOT/'客户/__BRAND__/clean.mp4':
+  args.video='客户/__BRAND__/natural.mp4'
+ names=inventory()
+ missing=[k for k,v in names.items() if not v]
+ if args.strict and missing:raise ValueError('缺少字体 '+str(missing))
+ rows=list(parse(args.srt));ass,plan=design(rows,p,ref,names)
+
+ out=Path('输出')/(client+'-'+time.strftime('%Y%m%d-%H%M%S')+'-'+str(time.time_ns()%100000))
+ out.mkdir(parents=True)
+ if args.brand:
+  import brand
+  ass=brand.package(args,out,ass,plan)
+ (out/'titles.ass').write_text(ass,encoding='utf8')
+ dump(out/'分镜.json',dict(client=client,revision=rev,params=p,reference=ref,missing=missing,events=plan))
+ print(out,flush=True)
+ if args.draft:
+  from draft import export
+  return export(args,out,ass)
+ if args.plan:return
+ w=args.width;h=w*16//9
+ c=p['contrast']+max(-.04,min(.04,(ref['contrast']-56)/220))
+ shade='0'
+ vf=f"eq=contrast={c}:saturation={p['saturation']},curves=master='0/0.028 0.23/0.19 0.60/0.60 0.91/0.89 1/0.956',colorbalance=rs=-0.026:bs=0.033:rh=0.014:bh=-0.015,vignette=PI/7,scale={w}:{h}:flags=lanczos,setsar=1,drawbox=c=black@0.31:t=fill:enable='{shade}',ass={out.as_posix()}/titles.ass:fontsdir=字体库,format=yuv420p"
+ if p.get('original_color'):
+  vf=f"scale={w}:{h}:flags=lanczos,setsar=1,ass={out.as_posix()}/titles.ass:fontsdir=字体库,format=yuv420p"
+ if args.brand:return brand.render(args,out,vf)
+ cmd=[ff,'-n','-loglevel','error','-filter_threads','3','-i',args.video,'-i',args.audio,'-map','0:v','-map','1:a','-vf',vf,'-c:v','libx264','-threads','4','-preset','veryfast','-crf','17','-pix_fmt','yuv420p','-color_primaries','bt709','-colorspace','bt709','-color_trc','bt709','-c:a','aac','-b:a','192k','-movflags','+faststart','-shortest']
+ if args.seconds:cmd+=['-t',str(args.seconds)]
+ sp.run(cmd+[str(out/'电影金.mp4')],check=True)
+if __name__=='__main__':
+ parser=argparse.ArgumentParser()
+ parser.add_argument('--client',default='__BRAND__')
+ parser.add_argument('--srt',required=True)
+ parser.add_argument('--video',required=True)
+ parser.add_argument('--audio',required=True)
+ parser.add_argument('--seconds',type=float)
+ parser.add_argument('--width',type=int,choices=[720,1080,2160],default=2160)
+ parser.add_argument('--brand',action='store_true')
+ parser.add_argument('--title')
+ parser.add_argument('--subtitle')
+ parser.add_argument('--draft',action='store_true')
+ parser.add_argument('--plan',action='store_true')
+ parser.add_argument('--strict',action='store_true')
+ parser.add_argument('--feedback')
+ parser.add_argument('--base',type=int)
+ parser.add_argument('--set',default='{}')
+ parser.add_argument('--history',action='store_true')
+ args=parser.parse_args()
+ if not re.fullmatch(r'[\w-]+',args.client):parser.error('客户名无效')
+ if args.history:print(db().execute('SELECT id,parent,note FROM revisions WHERE client=?',(args.client,)).fetchall())
+ elif args.feedback:print(update(args.client,args.feedback,json.loads(args.set),args.base))
+ else:render(args)
+
+
+
+
+

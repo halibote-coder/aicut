@@ -1,0 +1,20 @@
+name: Signed desktop update
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish signed application files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          python3 package.py
+          test "$GITHUB_REF_NAME" = "v$(cat version)"
+          test "$(unzip -p app.zip version)" = "$(cat version)"
+          gh release create "$GITHUB_REF_NAME" version app.zip app.sig --verify-tag --title "Aicut $GITHUB_REF_NAME" --notes "Signed application update for installed Windows clients. Customer assets and runtimes are distributed separately."

@@ -1,0 +1,16 @@
+__pycache__/
+*.log
+*.exe
+*.sqlite
+*.mp4
+*.wav
+*.pem
+*.key
+*.pfx
+.env
+payload/
+runtime/
+工作台/任务/
+输出/
+剪映草稿/
+app.zip

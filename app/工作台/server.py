@@ -1,0 +1,106 @@
+from make import *
+from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
+from threading import Thread,Lock
+import secrets,webbrowser,traceback
+from urllib.parse import urlparse
+token=secrets.token_hex(24);tasks=W/'任务';tasks.mkdir(exist_ok=True)
+port=18768;host=f'127.0.0.1:{port}'
+lock=Lock()
+jobs={}
+def save(j):
+ p=tasks/j['id']/'state.json';temp=p.with_suffix('.tmp');temp.write_text(json.dumps(j,ensure_ascii=False),encoding='utf8');temp.replace(p)
+def restore():
+ for p in sorted(tasks.glob('*/state.json')):
+  j=json.loads(p.read_text(encoding='utf8'))
+  if 0<=j['pct']<100:j.update(pct=-1,msg='上次服务已停止，请重新制作');save(j)
+  jobs[j['id']]=j
+def work(j,folder):
+ job=tasks/j['id']
+ def report(n,msg):j.update(pct=n,msg=msg);save(j)
+ try:
+  v,z=make(folder,j['title'],job,report)
+  j.update(video=str(v),draft=str(z));report(100,'制作完成')
+ except Exception as exc:
+  (job/'异常.log').write_text(traceback.format_exc(),encoding='utf8')
+  report(-1,str(exc)[:140] if type(exc)==ValueError else '处理失败，请检查素材、网络和磁盘空间。详情见任务日志。')
+def pick():
+ import tkinter as tk
+ from tkinter import filedialog
+ w=tk.Tk();w.withdraw();w.attributes('-topmost',True)
+ try:return filedialog.askdirectory(parent=w,title='选择本机原素材文件夹')
+ finally:w.destroy()
+last=time.monotonic()
+def idle():
+ while True:
+  time.sleep(15)
+  with lock:
+   if time.monotonic()-last>300 and not any(0<=j['pct']<100 for j in jobs.values()):
+    break
+ srv.shutdown()
+class H(BaseHTTPRequestHandler):
+ def log_message(self,*a):pass
+ def send(self,v,status=200,typ='application/json'):
+  data=v if isinstance(v,bytes) else json.dumps(v,ensure_ascii=False).encode()
+  self.send_response(status);self.send_header('Cache-Control','no-store');self.send_header('Content-Type',typ+';charset=utf-8');self.send_header('Content-Length',str(len(data)));self.send_header('X-Frame-Options','DENY');self.end_headers();self.wfile.write(data)
+ def do_GET(self):
+  global last
+  last=time.monotonic()
+  if self.headers.get('Host')!=host:return self.send_error(403)
+  u=urlparse(self.path)
+  if u.path=='/':return self.send((W/'index.html').read_bytes().replace(b'__TOKEN__',token.encode()),200,'text/html')
+  if u.path=='/jobs':
+   with lock:items=list(jobs.values())[::-1]
+   return self.send([{**{k:j[k] for k in ['id','title','pct','msg']},'ready':all(Path(j.get(k,'')).is_file() for k in ['video','draft'])} for j in items])
+  try:
+   _,key,kind=u.path.split('/')
+   if kind not in ('video','draft'):raise KeyError()
+   path=Path(jobs[key][kind]);size=path.stat().st_size
+  except Exception:return self.send_error(404)
+  start,end=0,size-1;rg=re.fullmatch(r'bytes=(\d+)-(\d*)',self.headers.get('Range',''))
+  if rg:start=int(rg[1]);end=min(end,int(rg[2] or end))
+  if start>end:return self.send_error(416)
+  self.send_response(206 if rg else 200);self.send_header('Accept-Ranges','bytes')
+  if rg:self.send_header('Content-Range',f'bytes {start}-{end}/{size}')
+  ext='mp4' if kind=='video' else 'zip'
+  self.send_header('Content-Type','video/mp4' if kind=='video' else 'application/zip')
+  if u.query=='download':self.send_header('Content-Disposition',f'attachment; filename="Yingzhi-{key}.{ext}"')
+  self.send_header('Content-Length',str(end-start+1));self.end_headers()
+  try:
+   with path.open('rb') as f:
+    f.seek(start)
+    while start<=end:
+     b=f.read(min(end-start+1,262144))
+     if not b:break
+     self.wfile.write(b);start+=len(b)
+  except ConnectionError:pass
+ def do_POST(self):
+  if self.headers.get('Host')!=host or self.headers.get('X-Studio')!=token or self.headers.get('Origin')!='http://'+host:return self.send_error(403)
+  try:
+   data=json.loads(self.rfile.read(min(8192,int(self.headers['Content-Length']))))
+   name=pick() if self.path=='/pick' else data.get('dir','').strip().strip('"')
+   if not name:return self.send({})
+   if not re.match(r'^[a-zA-Z]:[\\/]',name):raise ValueError('请使用本机完整路径')
+   folder=Path(name).resolve(strict=True)
+   if not folder.is_dir() or folder==Path(folder.anchor) or folder in (ROOT,*ROOT.parents) or folder.is_relative_to(tasks):raise ValueError('请选独立的素材子目录')
+   fs=files(folder);main=mainclip(fs)
+   if self.path in ['/pick','/inspect']:return self.send(dict(dir=str(folder),main=main.name,count=len(fs)))
+   title=data['title'].strip()
+   if self.path!='/start' or not 1<=len(title)<=12 or re.search(r'[{}\\\r\n]',title):raise ValueError('请填写 1 至 12 字标题')
+   with lock:
+    if any(0<=x['pct']<100 for x in jobs.values()):raise ValueError('请等待当前任务完成')
+    key=time.strftime('%Y%m%d%H%M%S')+secrets.token_hex(2)
+    j=dict(id=key,title=title,pct=1,msg='准备素材');(tasks/key).mkdir();save(j);jobs[key]=j
+   Thread(target=work,args=(j,folder)).start();self.send({'id':key})
+  except ValueError as e:self.send({'error':str(e)},400)
+  except Exception:self.send({'error':'无法打开该目录，请检查路径或权限'},400)
+if __name__=='__main__':
+ try:srv=ThreadingHTTPServer(('127.0.0.1',port),H)
+ except OSError:
+  import urllib.request
+  with urllib.request.urlopen('http://'+host+'/jobs',timeout=2) as r:assert isinstance(json.load(r),list)
+  webbrowser.open('http://'+host);sys.exit()
+ restore()
+ print('映织工作台 http://'+host+'   制作期间请保持窗口开启',flush=True)
+ if '--test' not in sys.argv:webbrowser.open('http://'+host)
+ Thread(target=idle,daemon=True).start()
+ srv.serve_forever()

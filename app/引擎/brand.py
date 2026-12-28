@@ -1,0 +1,68 @@
+from studio import *
+from voice_mix import cfg as sound_cfg
+CUES=[('fast swish 1.wav',[]),('Pop 1.wav',[])]
+def cues(args,out):
+ groups=[[],[]];last=-5
+ for a,b,txt,role,font,mode,size in sorted(read(out/'分镜.json')['events']):
+  if role in ('标题','重点','结尾') and a-last>=3 and b-a>.55:
+   groups[int(mode=='pop')].append(round(max(0,a-.08),3));last=a
+ if Path(args.audio).name=='口播配乐.wav' and not any(groups):
+  groups[0].append(.12)
+ return [(CUES[i][0],v) for i,v in enumerate(groups) if v]
+def package(args,out,ass,plan):
+ cfg=read(Path('客户')/args.client/'封面.json')
+ lib=read('学习中心/动态排版.json')
+ motion={}
+ for k,r in lib['presets'].items():
+  label=k.split('\\')[-3]
+  if label in ['三字叠加','多字出现3','侧面四字','举例说明2'] and '思源粗宋' in r['fonts']:
+   for n,d,t in r['motion']:
+    if t=='in' and d:motion[n]=int(d/1000)
+ result=[];idx=0
+ for line in ass.splitlines():
+  if line.startswith('Dialogue: 0,'):
+   a,b,text,role,font,mode,size=plan[idx];idx+=1
+   if role in ['标题','重点','结尾']:
+    line=line.replace('\\fn'+font+'\\b1',r'\fnSource Han Serif CN Heavy\b0')
+    plan[idx-1][4]='Source Han Serif CN Heavy'
+    coords=re.search(r'\\(?:move|pos)\(([^)]+)\)',line)[1].split(',')
+    x,y=map(int,coords[2:4] if len(coords)>2 else coords)
+    if mode=='vert':fx=fr'\pos({x},{y})\fad(230,90)'
+    elif role=='结尾' or mode=='pop':
+     dur=motion.get('缩小 II',300)
+     fx=fr'\pos({x},{y})\fscx134\fscy134\blur6\t(0,{dur},0.5,\fscx100\fscy100\blur0)\fad(60,80)'
+    elif role=='标题':
+     fx=fr'\pos({x},{y})\frz-9\fscx80\fscy80\t(0,300,0.6,\frz0\fscx100\fscy100)\fad(50,65)'
+    else:
+     dur=min(350,motion.get('向右滑动',300))
+     fx=fr'\move({x-148},{y},{x},{y},0,{dur})\blur7\t(0,{dur},\blur0)\fad(95,85)'
+    line=line.split('{')[0]+'{'+fx+r'\fn'+line.split(r'\fn',1)[1]
+    line=line.replace(r'\fad(48,70)','')
+   if a==0:line=line.replace('0:00:00.00','0:00:00.04',1)
+  result.append(line)
+ def clean(s):return re.sub(r'[{}\\\r\n]','',s)[:12]
+ title=clean(args.title or cfg['title']);sub=clean(args.subtitle or cfg['subtitle'])
+ def txt(y,sz,s,b):
+  return fr'Dialogue: 5,0:00:00.00,0:00:00.03,M,,0,0,0,,{{\an4\pos(102,{y})\fnMicrosoft YaHei\b{b}\fs{min(sz,560//len(s))}\bord1\shad3\c&HFFFFFF&}}{s}'
+ result.extend([txt(973,82,title,1),txt(1076,55,sub,0),r'Dialogue: 4,0:00:00.00,0:00:00.03,M,,0,0,0,,{\an7\pos(79,895)\p1\bord0\shad0\c&HFFFFFF&}m 0 0 l 64 0 64 14 14 14 14 116 0 116'])
+ dump(out/'包装来源.json',dict(cover=cfg,title=title,subtitle=sub,motion=motion))
+ return '\n'.join(result)+'\n'
+def render(args,out,vf):
+ cfg=read(out/'包装来源.json')['cover'];lib=read('学习中心/动态排版.json')
+ cmd=[ff,'-n','-v','error','-filter_complex_threads','3','-i',args.video,'-i',args.audio,'-ss',str(cfg['frame']),'-t','0.4','-i',args.video,'-ss',str(cfg['logoTime']),'-t','0.4','-i',cfg['logo']]
+ g="[2:v]setpts=PTS-STARTPTS,scale=720:1280,setsar=1,format=yuv420p[photo];[3:v]setpts=PTS-STARTPTS,crop="+cfg['logoCrop']+",scale=249:169,format=yuva420p,lut=y=45:u=142:v=112:a=255,lumakey=threshold=0.8:tolerance=0.04[mark];"
+ g=g.split('[3:v]')[0]+"[3:v]setpts=PTS-STARTPTS,crop="+cfg['logoCrop']+",scale=249:169,format=yuva420p,lumakey=threshold=0.78:tolerance=0.36:softness=0.06,lut=y=58:u=150:v=107:a=val*0.76[mark];"
+ g+="color=c=0x4296e9:s=720x1280:d=0.4,format=yuva420p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='220*clip((Y-690)/430,0,1)'[blue];[photo][blue]overlay[ph];[ph][mark]overlay=403:978,setpts=PTS-STARTPTS[cover];"
+ g+="[0:v]fps=30,scale=720:1280,setsar=1[base];[base][cover]overlay=enable='eq(n,0)':eof_action=pass,"+vf+"[v];"
+ layers=['[1:a]']
+ for i,(name,times) in enumerate(cues(args,out)):
+  src=next(s for s in lib['audio'] if Path(s).name==name);cmd+=['-i',src]
+  g+=f'[{4+i}:a]atrim=duration=0.62,asetpts=PTS-STARTPTS,afade=out:st=0.46:d=0.15,volume={sound_cfg["包装音量"]},asplit={len(times)}'+''.join(f'[x{i}{j}]' for j in range(len(times)))+';'
+  for j,t in enumerate(times):
+   g+=f'[x{i}{j}]adelay={int(1000*t)}:all=1[a{i}{j}];';layers.append(f'[a{i}{j}]')
+ g+=''.join(layers)+f'amix=inputs={len(layers)}:normalize=0:duration=first,alimiter=limit=0.96:level=false:latency=1[a]'
+ cmd+=['-filter_complex',g,'-map','[v]','-map','[a]','-threads','4','-c:v','libx264','-preset','veryfast','-crf','17','-color_primaries','bt709','-colorspace','bt709','-color_trc','bt709','-c:a','aac','-b:a','192k','-movflags','+faststart','-shortest']
+ if args.seconds:cmd+=['-t',str(args.seconds)]
+ sp.run(cmd+[str(out/'__BRAND__动态版.mp4')],check=True)
+
+

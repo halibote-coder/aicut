@@ -1,0 +1,16 @@
+import zipfile,os,re
+from pathlib import Path
+os.chdir(Path(__file__).resolve().parent)
+v=Path('version').read_text().strip()
+assert re.fullmatch(r'\d+\.\d+\.\d+',v)
+with zipfile.ZipFile('app.zip','w',zipfile.ZIP_STORED) as z:
+ def put(name,data):
+  info=zipfile.ZipInfo(name)
+  info.create_system=0
+  z.writestr(info,data.encode('utf8'))
+ put('version',v)
+ names=['工作台/'+p for p in ('index.html','make.py','server.py')]+['引擎/'+p+'.py' for p in 'studio learn fonts voice_mix brand draft portable'.split()]
+ for name in names:
+  data=(Path('app')/name).read_text(encoding='utf8')
+  if name.endswith('.py'):compile(data,name,'exec')
+  put(name,data)
