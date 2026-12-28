@@ -67,11 +67,11 @@ static string Pick(string initial){
  for(int i=0;;i++){try{Directory.Move(stage,dir);break;}catch(UnauthorizedAccessException){if(i>=20)throw;System.Threading.Thread.Sleep(500);}}
  if(test)return 0;
  progress.Close();
- dynamic shell=Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell"));
- foreach(Environment.SpecialFolder folder in new[]{Environment.SpecialFolder.DesktopDirectory,Environment.SpecialFolder.Programs}){
- dynamic link=shell.CreateShortcut(Path.Combine(Environment.GetFolderPath(folder),"映织口播工作台.lnk"));
- link.TargetPath=Path.Combine(dir,@"runtime\pythonw.exe");link.Arguments="-E -s -X utf8 boot.py";link.WorkingDirectory=dir;link.IconLocation="shell32.dll,115";link.Save();}
- Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory),"映织口播工作台.lnk"));
+ string exe=Path.Combine(dir,"Yingzhi.exe");
+ using(Process links=Process.Start(exe,"/shortcuts")){
+ links.WaitForExit();if(links.ExitCode!=0)MessageBox.Show("快捷方式创建失败。请从安装目录运行 Yingzhi.exe，点击恢复桌面图标。");
+ }
+ Process.Start(exe);
  return 0;
  }catch(Exception ex){if(test)File.WriteAllText(dir+".log",ex.ToString());else MessageBox.Show(ex.Message,"安装提示");return 2;}
  }

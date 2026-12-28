@@ -3,15 +3,30 @@ from pathlib import Path
 root=Path(__file__).resolve().parent
 os.chdir(root)
 url='https://github.com/halibote-coder/aicut/releases/latest/download/'
+desktop='--desktop' in sys.argv
+status=os.getenv('YINGZHI_STATUS','') if desktop else ''
+def progress(n,label):
+ if not status:return
+ tmp=Path(status+'.tmp')
+ tmp.write_text(str(n)+'|'+label,encoding='utf8')
+ os.replace(tmp,status)
 def get(name):
- with urllib.request.urlopen(url+name,timeout=6) as r:
-  b=r.read(8000001)
-  if len(b)>8000000:raise ValueError(name)
-  return b
+ with urllib.request.urlopen(url+name,timeout=8) as r:
+  size=int(r.headers.get('Content-Length','0'))
+  b=bytearray()
+  while True:
+   chunk=r.read(16384)
+   if not chunk:break
+   b.extend(chunk)
+   if len(b)>8000000:raise ValueError(name)
+   if name=='app.zip':
+    progress(20+int(35*min(1,len(b)/size)) if size else 30,'正在下载更新  '+str(len(b)//1024)+' KB'+(' / '+str((size+1023)//1024)+' KB' if size else ''))
+  return bytes(b)
 def ver(s):
  if not re.fullmatch(r'\d+\.\d+\.\d+',s):raise ValueError(s)
  return tuple(map(int,s.split('.')))
 def apply(data,sig):
+ progress(61,'正在验证更新签名')
  with tempfile.TemporaryDirectory(dir=root) as tmp:
   p=Path(tmp)
   (p/'app.zip').write_bytes(data);(p/'app.sig').write_bytes(sig)
@@ -28,6 +43,7 @@ def apply(data,sig):
     files[Path(n)]=s
    if not {Path('工作台/server.py'),Path('工作台/index.html'),Path('引擎/studio.py')}<=files.keys():raise ValueError('incomplete')
    files[Path('version')]=v
+   progress(72,'正在安装 v'+v)
    backup=Path('rollback')
    if backup.exists():raise ValueError('rollback pending')
    backup.mkdir()
@@ -37,6 +53,7 @@ def apply(data,sig):
    (backup/'ready').touch()
    for f,s in files.items():
     (p/'new').write_text(s,encoding='utf8');os.replace(p/'new',f)
+   progress(81,'正在检查新版本运行环境')
    check()
    (backup/'ready').unlink()
    shutil.rmtree(backup)
@@ -64,7 +81,13 @@ def open_window():
 def main():
  mutex=ctypes.windll.kernel32.CreateMutexW(None,False,'Local\\YingzhiAicut18768')
  if ctypes.windll.kernel32.GetLastError()==183 and '--check' not in sys.argv:
-  open_window();return
+  if desktop:
+   with urllib.request.urlopen('http://'+host+'/jobs',timeout=4) as r:
+    if not isinstance(json.load(r),list):raise RuntimeError('服务未启动')
+   Path('desktop-session').write_text(status,encoding='utf8')
+   progress(100,'恢复工作台|已连接正在运行的工作台')
+  else:open_window()
+  return
  os.environ.update(PYTHONUTF8='1',FFMPEG=str(root/'runtime/ffmpeg.exe'),PYTHONNOUSERSITE='1')
  os.environ.pop('PYTHONPATH',None)
  app=Path(os.environ['LOCALAPPDATA'])/'OpenAI/Codex/bin'
@@ -72,16 +95,31 @@ def main():
  if exe:os.environ['AICUT_CODEX']=str(exe)
  recover()
  if '--check' in sys.argv:check();return
+ progress(8,'正在检查 GitHub 最新版本')
+ result='已是最新版本'
  try:
-  if ver(get('version').decode().strip())>ver(Path('version').read_text().strip()):
+  version=get('version').decode().strip()
+  if ver(version)>ver(Path('version').read_text().strip()):
+   progress(20,'发现新版本 v'+version)
    apply(get('app.zip'),get('app.sig'))
+   if ver(Path('version').read_text().strip())<ver(version):raise ValueError('更新版本不一致')
+   result='更新完成'
+  else:
+   progress(76,'当前版本已是最新')
  except Exception:
   Path('update.log').write_text(traceback.format_exc(),encoding='utf8');recover()
+  result='更新未完成，使用本地版本'
+  progress(83,result)
+  if desktop:time.sleep(1)
+ progress(90,'正在加载剪辑引擎')
+ if desktop:
+  Path('desktop-session').write_text(status,encoding='utf8')
+  os.environ['YINGZHI_RESULT']=result
  with open('server.log','a',encoding='utf8') as log:
-  sp.run([sys.executable,'工作台/server.py'],stdout=log,stderr=log,creationflags=sp.CREATE_NO_WINDOW,check=True)
+  sp.run([sys.executable,'工作台/server.py']+(['--desktop','--test'] if desktop else []),stdout=log,stderr=log,creationflags=sp.CREATE_NO_WINDOW,check=True)
 if __name__=='__main__':
  try:main()
  except Exception:
   Path('error.log').write_text(traceback.format_exc(),encoding='utf8')
-  if '--check' in sys.argv:raise
+  if '--check' in sys.argv or desktop:raise
   ctypes.windll.user32.MessageBoxW(0,'请查看 '+str(root/'error.log'),'映织启动失败',16)

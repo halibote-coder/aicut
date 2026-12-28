@@ -32,9 +32,13 @@ def pick():
 last=time.monotonic()
 def idle():
  while True:
-  time.sleep(15)
+  time.sleep(2 if '--desktop' in sys.argv else 15)
   with lock:
-   if time.monotonic()-last>300 and not any(0<=j['pct']<100 for j in jobs.values()):
+   closed=False
+   if '--desktop' in sys.argv:
+    name=Path('desktop-session').read_text(encoding='utf8')
+    if re.fullmatch(r'launch-\d+\.txt',name):closed=Path(name+'.closed').exists()
+   if (closed or time.monotonic()-last>300) and not any(0<=j['pct']<100 for j in jobs.values()):
     break
  srv.shutdown()
 class H(BaseHTTPRequestHandler):
@@ -121,10 +125,16 @@ def open_window():
 if __name__=='__main__':
  try:srv=ThreadingHTTPServer(('127.0.0.1',port),H)
  except OSError:
+  if '--desktop' in sys.argv:raise
   import urllib.request
   with urllib.request.urlopen('http://'+host+'/jobs',timeout=2) as r:assert isinstance(json.load(r),list)
   open_window();sys.exit()
  restore()
+ if '--desktop' in sys.argv:
+  name=os.environ['YINGZHI_STATUS']
+  tmp=Path(name+'.tmp')
+  tmp.write_text('100|正在打开工作台|'+os.environ['YINGZHI_RESULT'],encoding='utf8')
+  os.replace(tmp,name)
  print('映织工作台 http://'+host+'   制作期间请保持窗口开启',flush=True)
  if '--test' not in sys.argv:open_window()
  Thread(target=idle,daemon=True).start()
