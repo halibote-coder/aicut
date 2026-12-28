@@ -43,17 +43,17 @@ def package(args,out,ass,plan):
  def clean(s):return re.sub(r'[{}\\\r\n]','',s)[:12]
  title=clean(args.title or cfg['title']);sub=clean(args.subtitle or cfg['subtitle'])
  def txt(y,sz,s,b):
-  return fr'Dialogue: 5,0:00:00.00,0:00:00.03,M,,0,0,0,,{{\an4\pos(102,{y})\fnMicrosoft YaHei\b{b}\fs{min(sz,560//len(s))}\bord1\shad3\c&HFFFFFF&}}{s}'
- result.extend([txt(973,82,title,1),txt(1076,55,sub,0),r'Dialogue: 4,0:00:00.00,0:00:00.03,M,,0,0,0,,{\an7\pos(79,895)\p1\bord0\shad0\c&HFFFFFF&}m 0 0 l 64 0 64 14 14 14 14 116 0 116'])
+  return fr'Dialogue: 5,0:00:00.00,0:00:00.03,M,,0,0,0,,{{\an4\pos(102,{y})\fnMicrosoft YaHei\b{b}\fs{min(sz,int(570/sum(0.55 if c.isascii() else 1 for c in s)))}\bord1\shad3\c&HFFFFFF&}}{s}'
+ result.extend([txt(973,82,title,1),txt(1076,53,sub,0),r'Dialogue: 4,0:00:00.00,0:00:00.03,M,,0,0,0,,{\an7\pos(79,895)\p1\bord0\shad0\c&HFFFFFF&}m 0 0 l 64 0 64 14 14 14 14 116 0 116'])
  dump(out/'包装来源.json',dict(cover=cfg,title=title,subtitle=sub,motion=motion))
  return '\n'.join(result)+'\n'
 def render(args,out,vf):
  cfg=read(out/'包装来源.json')['cover'];lib=read('学习中心/动态排版.json')
- cmd=[ff,'-n','-v','error','-filter_complex_threads','3','-i',args.video,'-i',args.audio,'-ss',str(cfg['frame']),'-t','0.4','-i',args.video,'-ss',str(cfg['logoTime']),'-t','0.4','-i',cfg['logo']]
- g="[2:v]setpts=PTS-STARTPTS,scale=720:1280,setsar=1,format=yuv420p[photo];[3:v]setpts=PTS-STARTPTS,crop="+cfg['logoCrop']+",scale=249:169,format=yuva420p,lut=y=45:u=142:v=112:a=255,lumakey=threshold=0.8:tolerance=0.04[mark];"
- g=g.split('[3:v]')[0]+"[3:v]setpts=PTS-STARTPTS,crop="+cfg['logoCrop']+",scale=249:169,format=yuva420p,lumakey=threshold=0.78:tolerance=0.36:softness=0.06,lut=y=58:u=150:v=107:a=val*0.76[mark];"
- g+="color=c=0x4296e9:s=720x1280:d=0.4,format=yuva420p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='220*clip((Y-690)/430,0,1)'[blue];[photo][blue]overlay[ph];[ph][mark]overlay=403:978,setpts=PTS-STARTPTS[cover];"
- g+="[0:v]fps=30,scale=1080:1920,setsar=1[base];[cover]scale=1080:1920[poster];[base][poster]overlay=enable='eq(n,0)':eof_action=pass,"+vf+"[v];"
+ cmd=[ff,'-n','-v','error','-filter_complex_threads','3','-i',args.video,'-i',args.audio,'-t',str(cfg['frame']+0.04),'-i',args.video,'-ss',str(cfg['logoTime']),'-t','0.4','-i',cfg['logo']]
+ g="[2:v]scale=1080:1920,reverse,trim=end_frame=1,setpts=PTS-STARTPTS,setsar=1,format=yuv420p[photo];"
+ g+="[3:v]trim=end_frame=1,setpts=PTS-STARTPTS,crop="+cfg['logoCrop']+",scale=374:254,format=yuva420p,lumakey=threshold=0.78:tolerance=0.36:softness=0.06,lut=y=58:u=150:v=107:a=val*0.76[mark];"
+ g+="color=c=0x4296e9:s=1080x1920:r=30:d=0.04,format=yuva420p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='220*clip((Y-1120)/500,0,1)'[blue];[photo][blue]overlay[ph];[ph][mark]overlay=604:1466,setsar=1,settb=1/30,setpts=0[cover];"
+ g+="[0:v]fps=30,scale=1080:1920,setsar=1,settb=1/30,setpts=N[base];[base][cover]overlay=enable='lt(t,0.016)':repeatlast=1,"+vf+"[v];"
  layers=['[1:a]']
  for i,(name,times) in enumerate(cues(args,out)):
   src=next(s for s in lib['audio'] if Path(s).name==name);cmd+=['-i',src]
