@@ -13,10 +13,15 @@
 <footer><span class=green>本机渲染</span> · 转写、偏好、要求和素材缩略图会发送给 Codex</footer></section>
 <section class=right><div class=row><h2>成片预览</h2><span class=tag id=state>示例成片</span></div>
 <div class=stage><video controls playsinline preload=metadata></video><div id=progress hidden><b id=pct></b><progress max=100></progress><span id=step></span></div></div>
-<details hidden id=coverBox style="padding:10px 0"><summary style="cursor:pointer">查看封面　·　竖屏 JPG</summary><img id=poster alt="成片封面" style="display:block;width:220px;margin:12px auto;border-radius:10px"><a id=saveCover download>下载高清封面 JPG</a></details><div id=caption></div><div class=controls><a id=mp4 download>↓　下载成片 MP4</a><a id=zip download>↓　剪映草稿 ZIP</a></div></section></div>
+<details hidden id=coverBox style="padding:10px 0"><summary style="cursor:pointer">查看封面　·　竖屏 JPG</summary><img id=poster alt="成片封面" style="display:block;width:220px;margin:12px auto;border-radius:10px"><a id=saveCover download>下载高清封面 JPG</a></details><button id=revise class=help hidden style="margin:12px 0">二次修改　↗</button><div id=caption></div><div class=controls><a id=mp4 download>↓　下载成片 MP4</a><a id=zip download>↓　剪映草稿 ZIP</a></div></section></div>
 <p id=reason style="line-height:1.8;color:#255242"></p><details id=trace style="margin:20px 0;padding:18px;background:white;border-radius:16px"><summary style="cursor:pointer"><b>Codex 剪辑记录</b>　<span id=traceState>选择任务查看</span></summary><pre id=traceBody style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;font:inherit"></pre></details>
 <div id=history><div class=row><h2>最近作品</h2><small>保存在这台电脑上</small></div><div id=list></div></div></main>
 <dialog><div class=row><h2>使用说明 · v__VERSION__</h2><button class=help onclick="this.closest('dialog').close()">关闭</button></div><p>① 请在安装工作台的电脑上登录 Codex。每次只选一个项目目录，主视频名包含「口播」优先，否则使用体积最大的视频。最多取前 32 条辅助视频做画面索引。</p><p>② 确认主视频，填写 1 至 12 字标题。每单自动加载 EDITING.md 和本地客户偏好，使用当前登录账号额度，标题、语音转写和素材缩略图会交给 Codex 处理。制作时请勿关机。关闭页面五分钟后，空闲服务将自动退出。</p><p>③ 完成后请先检查字幕和选镜。下载 ZIP 后解压，运行工程内的「导入草稿.ps1」，填入剪映设置里的草稿目录。下载地址仅限本机。</p></dialog>
+<dialog id=revision><div class=row><h2>二次修改</h2><button class=help onclick="this.closest('dialog').close()">取消</button></div>
+ <p id=sourceLabel></p><label>封面标题<input id=newTitle maxlength=12></label>
+ <button class=help id=relink>关联原素材文件夹</button><p id=sourcePath></p>
+ <label>修改要求<textarea id=changes maxlength=500 rows=5 style="width:100%;font:inherit;padding:10px;box-sizing:border-box;border-radius:10px" placeholder="例如，删掉重复介绍，保留结尾祝福，把交付能力做成大字。"></textarea></label>
+ <p>保留原版。新版将重新调用 Codex，生成成片、封面和剪映草稿。</p><p id=revisionError role=alert style="color:#a43d21"></p><button class=primary id=submitRevision>生成新版本</button></dialog>
 <script>
 const $=s=>document.querySelector(s),post=async(k,x={})=>{let r=await fetch('/'+k,{method:'POST',headers:{'X-Studio':'__TOKEN__'},body:JSON.stringify(x)}),d=await r.json();if(!r.ok)throw Error(d.error);return d}
 let selected='',last='',cache='',busy=false
@@ -30,11 +35,26 @@ async function trace(id){
  const pretty=s=>{try{return JSON.stringify(JSON.parse(s),null,2)}catch{return s}}
  $('#traceBody').textContent=['后台 CLI 会话  '+(r.thread||'暂无编号'),'Codex 回复',pretty(r.reply)||'暂无回复','实际执行的剪辑方案',pretty(r.applied)||'暂无记录','请求正文'+(r.image?'（附素材索引图）':''),r.prompt||'未保存请求正文'].join('\n\n')
 }
+let source=null,folder=''
+$('#relink').onclick=async()=>{try{const r=await post('pick');if(r.dir){folder=r.dir;$('#sourcePath').textContent=r.dir}}catch(e){$('#revisionError').textContent=e.message}}
+$('#submitRevision').onclick=async()=>{
+ const btn=$('#submitRevision');btn.disabled=true
+ try{
+ const brief=$('#changes').value.trim(),title=$('#newTitle').value.trim()
+ if(!brief||!title)throw Error('请填写标题和修改要求')
+ if(!folder&&!source.linked)throw Error('旧作品未保存素材路径，请先关联原素材文件夹')
+ const r=await post('revise',{id:source.id,dir:folder,title,brief})
+ selected=r.id;$('#revision').close();await refresh()
+ }catch(e){$('#revisionError').textContent=e.message}finally{btn.disabled=false}
+}
 async function refresh(){let rows=await(await fetch('/jobs')).json();busy=rows.some(x=>x.pct>=0&&x.pct<100);$('#go').disabled=busy;$('#go').textContent=busy?'正在制作中…':'✦　开始制作　 →'
 if(!rows.length){$('video').hidden=$('.controls').hidden=true;$('#progress').hidden=false;$('#pct').textContent='';$('progress').hidden=true;$('#step').textContent='选择素材并开始制作，完成后在这里预览和下载。';$('#state').textContent='等待制作';return} $('progress').hidden=false;let j=rows.find(x=>x.id===selected)||rows[0];selected=j.id;let mark=JSON.stringify([selected,rows]);if(mark===last){if(j.pct===32)trace(selected).catch(()=>{});return}last=mark;$('#reason').textContent='';$('#traceBody').textContent='';trace(selected).catch(()=>$('#traceState').textContent='暂时无法读取');$('#caption').textContent=j.title;$('#state').textContent=j.pct<0?'未完成':j.pct===100?j.msg:'制作中'
+$('#revise').hidden=!j.ready||j.id==='sample';$('#revise').disabled=busy
+$('#caption').textContent=j.title+' · V'+j.version
+$('#revise').onclick=()=>{source=j;folder='';$('#newTitle').value=j.title;$('#changes').value='';$('#revisionError').textContent='';$('#sourceLabel').textContent='基于 '+j.title+' · V'+j.version;$('#sourcePath').textContent=j.linked?'将自动复用原素材，换位置可重新关联。':'请首次关联原素材文件夹。';$('#revision').showModal()}
 let v=$('video');$('#coverBox').hidden=!j.cover;v.removeAttribute('poster');if(j.cover){v.poster='/'+j.id+'/cover';$('#poster').src=v.poster;$('#saveCover').href=v.poster+'?download'}v.hidden=$('.controls').hidden=!j.ready;$('#progress').hidden=j.ready;v.pause();v.removeAttribute('src');v.load()
 if(j.ready){v.src='/'+j.id+'/video';$('#mp4').href=v.src+'?download';$('#zip').href='/'+j.id+'/draft?download'}else{$('#pct').textContent=j.pct<0?'':j.pct+'%';$('progress').value=Math.max(0,j.pct);$('#step').textContent=j.pct===100?'输出文件已移走':j.msg}
-$('#list').replaceChildren();for(let x of rows){let b=document.createElement('button');b.className='row '+(x.id===selected?'active':'');for(let t of [x.title,x.id==='sample'?'预览样例':x.id.slice(4,6)+'/'+x.id.slice(6,8)+' '+x.id.slice(8,10)+':'+x.id.slice(10,12),x.pct<0?'未完成':x.pct===100?'查看作品 →':x.pct+'%']){let n=document.createElement(b.children.length?'small':'b');n.textContent=t;b.append(n)}b.onclick=()=>{selected=x.id;refresh()};$('#list').append(b)}}
+$('#list').replaceChildren();for(let x of rows){let b=document.createElement('button');b.className='row '+(x.id===selected?'active':'');for(let t of [x.title+' · V'+x.version,x.id==='sample'?'预览样例':x.id.slice(4,6)+'/'+x.id.slice(6,8)+' '+x.id.slice(8,10)+':'+x.id.slice(10,12),x.pct<0?'未完成':x.pct===100?'查看作品 →':x.pct+'%']){let n=document.createElement(b.children.length?'small':'b');n.textContent=t;b.append(n)}b.onclick=()=>{selected=x.id;refresh()};$('#list').append(b)}}
 $('#trace').ontoggle=()=>{if($('#trace').open&&selected)trace(selected)}
 refresh();setInterval(()=>refresh().catch(()=>$('.green').textContent='服务已断开，请重新启动'),2500)
 </script></html>
