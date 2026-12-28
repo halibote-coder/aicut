@@ -5,8 +5,9 @@
 </style>
 <main style="padding-top:26px">
 <div class=grid><section><div class=row><h2>新建作品</h2><button class=help onclick="document.querySelector('dialog').showModal()">使用说明</button></div>
-<div id=envPanel style="margin:12px 0;padding:12px;background:#eff6f1;border-radius:12px">
+<div hidden id=envPanel style="margin:12px 0;padding:12px;background:#eff6f1;border-radius:12px">
 <div class=row style="gap:8px;flex-wrap:wrap"><span role=status id=envMsg>正在检测 Codex CLI…</span><button class=help id=envCheck>重新检测</button></div>
+<div hidden id=installSteps style="margin:10px 0"><div style="background:#d6e6dd;border-radius:8px;overflow:hidden"><div id=installFill style="height:6px;background:#127055;transition:width .3s"></div></div><small id=installTime aria-live=polite></small></div>
 <button hidden class=primary id=envAction></button>
 <small id=envNote hidden>安装将从 OpenAI 官方网站下载 CLI 并更新当前用户的 PATH。登录在浏览器中完成。</small></div>
 <label class=field>原素材文件夹</label>
@@ -58,24 +59,41 @@ async function reference(k){
  return new Promise((ok,fail)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=()=>fail(Error('无法读取封面'));r.readAsDataURL(f)})
 }
 let envReady=false,checking=false
+function showEnv(r){
+ envReady=r.state==='ready'
+ $('#envPanel').hidden=envReady
+ const pending=r.state==='pending',login=r.state==='login'
+ $('#envCheck').hidden=pending
+ $('#envMsg').textContent=r.msg
+ $('#envNote').hidden=!['missing','broken'].includes(r.state)
+ $('#installSteps').hidden=!pending||!r.step
+ if(pending&&r.step){
+  $('#installFill').style.width=(r.step*20-10)+'%'
+  $('#installTime').textContent='步骤 '+r.step+' / 5　·　已用 '+(r.elapsed||0)+' 秒　·　请保持窗口开启'
+ }
+ const btn=$('#envAction')
+ btn.hidden=!['missing','broken','login'].includes(r.state)
+ btn.textContent=login?'登录 Codex':r.state==='broken'?'修复安装':'一键安装 Codex CLI'
+ btn.onclick=()=>checkEnv(login?'login':'install')
+}
 async function checkEnv(action='check'){
  if(checking)return
  if(action==='install'&&!confirm('将运行 OpenAI 官方 Windows 安装脚本，下载 Codex CLI 并更新当前用户 PATH。是否继续？'))return
  checking=true;envReady=false
- const msg=$('#envMsg'),btn=$('#envAction')
- btn.hidden=true;$('#envCheck').disabled=true
- msg.textContent=action==='install'?'正在安装 Codex CLI…':action==='login'?'请在浏览器中登录…':'正在检测 Codex CLI…'
+ let timer,again=false,finished=false
+ if(action==='install'||action==='login'){
+  showEnv({state:'pending',step:action==='install'?1:0,msg:action==='install'?'正在准备安装…':'请在浏览器中登录…'})
+  const poll=async()=>{
+   try{const r=await post('environment',{action:'status'});if(!finished&&r.state==='pending')showEnv(r)}catch{}
+   if(!finished)timer=setTimeout(poll,800)
+  }
+  timer=setTimeout(poll,500)
+ }
  try{
   const r=await post('environment',{action})
-  msg.textContent=r.msg;envReady=r.state==='ready'
-  $('#envNote').hidden=envReady
-  if(['missing','broken','login'].includes(r.state)){
-   btn.hidden=false;btn.textContent=r.state==='login'?'登录 Codex':r.state==='broken'?'修复安装':'一键安装 Codex CLI'
-   btn.onclick=()=>checkEnv(r.state==='login'?'login':'install')
-  }
-  if(r.state==='pending')setTimeout(()=>checkEnv('status'),1800)
- }catch(e){msg.textContent=e.message}
- finally{checking=false;$('#envCheck').disabled=false;last='';refresh()}
+  showEnv(r);again=r.state==='pending'
+ }catch(e){showEnv({state:'error',msg:'连接中断，请重新检测安装状态'})}
+ finally{finished=true;clearTimeout(timer);checking=false;last='';refresh();if(again)setTimeout(()=>checkEnv('status'),900)}
 }
 $('#envCheck').onclick=()=>checkEnv()
 let selected='',last='',cache='',busy=false

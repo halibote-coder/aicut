@@ -72,17 +72,42 @@ def detect():
   return dict(state='login',msg=label+' · 无法确认登录状态，请重新登录')
  return dict(state='broken' if broken else 'missing',msg='Codex CLI 无法运行，请修复安装' if broken else '尚未检测到 Codex CLI')
 
+def install_cli(cmd):
+ global env_result
+ start=time.monotonic()
+ def stage(n,msg):
+  global env_result
+  env_result=dict(state='pending',step=n,msg=msg,started=start)
+ stage(1,'正在获取 OpenAI 官方安装程序')
+ with sp.Popen(cmd,stdin=sp.DEVNULL,stdout=sp.PIPE,stderr=sp.STDOUT,creationflags=sp.CREATE_NO_WINDOW,cwd=str(Path.home())) as proc:
+  def read_steps():
+   for line in proc.stdout:
+    if b'Downloading Codex CLI' in line:stage(3,'正在下载 Codex CLI')
+    elif b'PATH updated' in line or b'already first on PATH' in line or b'PATH is already' in line:stage(4,'正在配置命令行环境')
+    elif b'AICUT_SETUP_START' in line:stage(2,'正在识别系统并准备安装')
+  reader=Thread(target=read_steps,daemon=True);reader.start()
+  try:proc.wait(timeout=600)
+  except sp.TimeoutExpired:
+   proc.kill();proc.wait();reader.join(2);raise
+  reader.join(2)
+  stage(5,'正在验证 CLI 版本与登录状态')
+  return proc
+
 def environment(action):
  global env_result
- if action=='status' and env_result:return env_result
- if not env_lock.acquire(False):return dict(state='pending',msg='正在检查 Codex 环境…')
+ if action=='status' and env_result:
+  result=env_result.copy()
+  if 'started' in result:result['elapsed']=int(time.monotonic()-result.pop('started'))
+  return result
+ if not env_lock.acquire(False):return env_result if env_result.get('state')=='pending' else dict(state='pending',msg='正在检查 Codex 环境…')
+ env_result=dict(state='pending',msg='正在检查 Codex 环境…')
  try:
   result=detect()
   if action=='install' and result['state'] in ('missing','broken'):
    env_result=dict(state='pending',msg='正在从 OpenAI 官方渠道安装，请保持窗口开启…')
    shell=Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
-   command="""$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $r=Invoke-WebRequest -UseBasicParsing -Uri 'https://chatgpt.com/codex/install.ps1';$s=[Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray());if($s -notmatch 'CmdletBinding'){throw 'Invalid response'};& ([ScriptBlock]::Create($s))"""
-   done=cli_run([str(shell),'-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-Command',command],600)
+   command="""$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $r=Invoke-WebRequest -UseBasicParsing -Uri 'https://chatgpt.com/codex/install.ps1';$s=[Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray());if($s -notmatch 'CmdletBinding'){throw 'Invalid response'};Write-Output 'AICUT_SETUP_START';& ([ScriptBlock]::Create($s))"""
+   done=install_cli([str(shell),'-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-Command',command])
    result=detect()
    if result['state'] in ('missing','broken'):
     result['msg']='安装未完成，请检查网络或系统安装权限后重试（退出码 '+str(done.returncode)+'）'
@@ -93,6 +118,7 @@ def environment(action):
   env_result=result
  except sp.TimeoutExpired:env_result=dict(state='error',msg='操作超时，请检查网络后重新检测')
  except OSError:env_result=dict(state='error',msg='无法运行程序，请检查 Windows 权限后重新检测')
+ except Exception:env_result=dict(state='error',msg='检测未完成，请重新检测')
  finally:env_lock.release()
  return env_result
 
@@ -111,7 +137,7 @@ def idle():
    if '--desktop' in sys.argv:
     name=Path('desktop-session').read_text(encoding='utf8')
     if re.fullmatch(r'launch-\d+\.txt',name):closed=Path(name+'.closed').exists()
-   if (closed or time.monotonic()-last>300) and not any(0<=j['pct']<100 for j in jobs.values()):
+   if (closed or time.monotonic()-last>300) and not env_lock.locked() and not any(0<=j['pct']<100 for j in jobs.values()):
     break
  srv.shutdown()
 class H(BaseHTTPRequestHandler):
