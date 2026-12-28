@@ -53,7 +53,7 @@ def render(args,out,vf):
  g="[2:v]scale=1080:1920,reverse,trim=end_frame=1,setpts=PTS-STARTPTS,setsar=1,format=yuv420p[photo];"
  g+="[3:v]trim=end_frame=1,setpts=PTS-STARTPTS,crop="+cfg['logoCrop']+",scale=374:254,format=yuva420p,lumakey=threshold=0.78:tolerance=0.36:softness=0.06,lut=y=58:u=150:v=107:a=val*0.76[mark];"
  g+="color=c=0x4296e9:s=1080x1920:r=30:d=0.04,format=yuva420p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='220*clip((Y-1120)/500,0,1)'[blue];[photo][blue]overlay[ph];[ph][mark]overlay=604:1466,setsar=1,settb=1/30,setpts=0[cover];"
- g+="[0:v]fps=30,scale=1080:1920,setsar=1,settb=1/30,setpts=N[base];[base][cover]overlay=enable='lt(t,0.016)':repeatlast=1,"+vf+"[v];"
+ g+="[0:v]fps=30,scale=1080:1920,setsar=1,settb=1/30,setpts=N[base];[base][cover]overlay=enable='eq(n,0)':repeatlast=1,settb=1/30,setpts=N,"+vf+"[v];"
  layers=['[1:a]']
  for i,(name,times) in enumerate(cues(args,out)):
   src=next(s for s in lib['audio'] if Path(s).name==name);cmd+=['-i',src]
