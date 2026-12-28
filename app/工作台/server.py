@@ -106,14 +106,26 @@ class H(BaseHTTPRequestHandler):
    Thread(target=work,args=(j,folder)).start();self.send({'id':key})
   except ValueError as e:self.send({'error':str(e)},400)
   except Exception:self.send({'error':'无法打开该目录，请检查路径或权限'},400)
+
+def open_window():
+ url='http://'+host
+ for vendor in ('Microsoft/Edge/Application/msedge.exe','Google/Chrome/Application/chrome.exe'):
+  for base in ('ProgramFiles(x86)','ProgramFiles','LOCALAPPDATA'):
+   if not os.environ.get(base):continue
+   exe=Path(os.environ[base])/vendor
+   if exe.is_file():
+    sp.Popen([str(exe),'--app='+url,'--window-size=1200,900','--no-first-run','--no-default-browser-check'],creationflags=sp.CREATE_NO_WINDOW)
+    return
+ webbrowser.open(url)
+
 if __name__=='__main__':
  try:srv=ThreadingHTTPServer(('127.0.0.1',port),H)
  except OSError:
   import urllib.request
   with urllib.request.urlopen('http://'+host+'/jobs',timeout=2) as r:assert isinstance(json.load(r),list)
-  webbrowser.open('http://'+host);sys.exit()
+  open_window();sys.exit()
  restore()
  print('映织工作台 http://'+host+'   制作期间请保持窗口开启',flush=True)
- if '--test' not in sys.argv:webbrowser.open('http://'+host)
+ if '--test' not in sys.argv:open_window()
  Thread(target=idle,daemon=True).start()
  srv.serve_forever()

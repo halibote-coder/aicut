@@ -48,10 +48,23 @@ def recover():
  if b.exists():shutil.rmtree(b)
 def check():
  sp.run([sys.executable,'-c',"import sys;sys.path.insert(0,'工作台');import server,draft,brand,sherpa_onnx,tkinter;from PIL import Image"],check=True,timeout=60,creationflags=sp.CREATE_NO_WINDOW)
+host='127.0.0.1:18768'
+
+def open_window():
+ url='http://'+host
+ for vendor in ('Microsoft/Edge/Application/msedge.exe','Google/Chrome/Application/chrome.exe'):
+  for base in ('ProgramFiles(x86)','ProgramFiles','LOCALAPPDATA'):
+   if not os.environ.get(base):continue
+   exe=Path(os.environ[base])/vendor
+   if exe.is_file():
+    sp.Popen([str(exe),'--app='+url,'--window-size=1200,900','--no-first-run','--no-default-browser-check'],creationflags=sp.CREATE_NO_WINDOW)
+    return
+ webbrowser.open(url)
+
 def main():
  mutex=ctypes.windll.kernel32.CreateMutexW(None,False,'Local\\YingzhiAicut18768')
- if ctypes.windll.kernel32.GetLastError()==183:
-  webbrowser.open('http://127.0.0.1:18768');return
+ if ctypes.windll.kernel32.GetLastError()==183 and '--check' not in sys.argv:
+  open_window();return
  os.environ.update(PYTHONUTF8='1',FFMPEG=str(root/'runtime/ffmpeg.exe'),PYTHONNOUSERSITE='1')
  os.environ.pop('PYTHONPATH',None)
  app=Path(os.environ['LOCALAPPDATA'])/'OpenAI/Codex/bin'

@@ -12,5 +12,9 @@ with zipfile.ZipFile('app.zip','w',zipfile.ZIP_STORED) as z:
  names=['工作台/'+p for p in ('index.html','make.py','server.py')]+['引擎/'+p+'.py' for p in 'studio learn fonts voice_mix brand draft portable'.split()]
  for name in names:
   data=(Path('app')/name).read_text(encoding='utf8')
+  if name=='工作台/make.py':
+   text=Path('EDITING.md').read_text(encoding='utf8')
+   assert data.count('PACKAGED_GUIDE=None')==1
+   data=data.replace('PACKAGED_GUIDE=None','PACKAGED_GUIDE='+repr(text))
   if name.endswith('.py'):compile(data,name,'exec')
   put(name,data)
