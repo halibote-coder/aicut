@@ -25,6 +25,77 @@ def work(j,folder):
   if getattr(exc,'returncode',0) in (3221225786,-1073741510):
    report(-1,'视频处理进程被中断，请重新制作。');return
   report(-1,str(exc)[:140] if type(exc)==ValueError else '处理失败，请检查素材、网络和磁盘空间。详情见任务日志。')
+
+env_lock=Lock()
+env_result={}
+def cli_paths():
+ home=Path.home()
+ ch=Path(os.getenv('CODEX_HOME') or home/'.codex')
+ local=Path(os.environ['LOCALAPPDATA'])
+ yield os.getenv('AICUT_CODEX')
+ yield ch/'bin/codex.exe'
+ yield ch/'packages/standalone/current/bin/codex.exe'
+ yield home/'.local/bin/codex.exe'
+ import winreg
+ try:
+  with winreg.OpenKey(winreg.HKEY_CURRENT_USER,'Environment') as reg:
+   userpath=winreg.QueryValueEx(reg,'Path')[0]
+ except OSError:userpath=''
+ for entry in (userpath+';'+os.getenv('PATH','')).split(';'):
+  folder=Path(os.path.expandvars(entry.strip('" ')))
+  if folder.is_absolute():
+   yield folder/'codex.exe'
+   yield folder/'codex.cmd'
+ yield Path(os.environ['APPDATA'])/'npm/codex.cmd'
+ yield from sorted((local/'OpenAI/Codex/bin').glob('*/codex.exe'),key=lambda p:p.stat().st_mtime,reverse=True)
+
+def cli_run(cmd,seconds):
+ return sp.run(cmd,stdin=sp.DEVNULL,stdout=sp.PIPE,stderr=sp.STDOUT,timeout=seconds,creationflags=sp.CREATE_NO_WINDOW,cwd=str(Path.home()))
+def detect():
+ broken=False
+ for candidate in dict.fromkeys(cli_paths()):
+  if not candidate:continue
+  path=Path(candidate)
+  if not path.is_absolute() or not path.is_file():continue
+  broken=True
+  try:
+   v=cli_run([str(path),'--version'],10)
+   match=re.search(rb'codex(?:-cli)?\s+([\d.]+)',v.stdout,re.I)
+   if v.returncode or not match:continue
+  except (OSError,sp.TimeoutExpired):continue
+  os.environ['AICUT_CODEX']=str(path)
+  label='Codex CLI '+match[1].decode()
+  try:auth=cli_run([str(path),'login','status'],15)
+  except (OSError,sp.TimeoutExpired):return dict(state='error',msg=label+' · 登录检测超时，请重试')
+  if not auth.returncode:return dict(state='ready',msg=label+' · 已登录')
+  if b'not logged in' in auth.stdout.lower():return dict(state='login',msg=label+' · 请登录')
+  return dict(state='login',msg=label+' · 无法确认登录状态，请重新登录')
+ return dict(state='broken' if broken else 'missing',msg='Codex CLI 无法运行，请修复安装' if broken else '尚未检测到 Codex CLI')
+
+def environment(action):
+ global env_result
+ if action=='status' and env_result:return env_result
+ if not env_lock.acquire(False):return dict(state='pending',msg='正在检查 Codex 环境…')
+ try:
+  result=detect()
+  if action=='install' and result['state'] in ('missing','broken'):
+   env_result=dict(state='pending',msg='正在从 OpenAI 官方渠道安装，请保持窗口开启…')
+   shell=Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
+   command="""$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $r=Invoke-WebRequest -UseBasicParsing -Uri 'https://chatgpt.com/codex/install.ps1';$s=[Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray());if($s -notmatch 'CmdletBinding'){throw 'Invalid response'};& ([ScriptBlock]::Create($s))"""
+   done=cli_run([str(shell),'-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-Command',command],600)
+   result=detect()
+   if result['state'] in ('missing','broken'):
+    result['msg']='安装未完成，请检查网络或系统安装权限后重试（退出码 '+str(done.returncode)+'）'
+  elif action=='login' and result['state']=='login':
+   env_result=dict(state='pending',msg='请在浏览器中完成 Codex 登录…')
+   cli_run([os.environ['AICUT_CODEX'],'login'],240)
+   result=detect()
+  env_result=result
+ except sp.TimeoutExpired:env_result=dict(state='error',msg='操作超时，请检查网络后重新检测')
+ except OSError:env_result=dict(state='error',msg='无法运行程序，请检查 Windows 权限后重新检测')
+ finally:env_lock.release()
+ return env_result
+
 def pick():
  import tkinter as tk
  from tkinter import filedialog
@@ -86,6 +157,11 @@ class H(BaseHTTPRequestHandler):
    if self.path=='/forget-cover':
     (W/'常用参考.jpg').unlink(missing_ok=True);return self.send({})
    if self.path=='/default-cover':return self.send({'exists':(W/'常用参考.jpg').is_file()})
+   if self.path=='/environment':
+    action=data.get('action','check')
+    if action not in ('check','install','login','status'):raise ValueError('未知操作')
+    if action in ('install','login') and any(0<=x['pct']<100 for x in jobs.values()):raise ValueError('请等当前任务完成再操作')
+    return self.send(environment(action))
    if self.path=='/trace':
     key=data.get('id','')
     if key not in jobs or not re.fullmatch('[0-9a-f]{18}',key):return self.send({})
@@ -135,6 +211,8 @@ class H(BaseHTTPRequestHandler):
       im=ImageOps.exif_transpose(im).convert('RGB');im.thumbnail((1440,1920))
       buf=io.BytesIO();im.save(buf,'JPEG',quality=95);content=buf.getvalue()
     except Exception:raise ValueError('请使用有效的 JPG、PNG 或 WebP 封面，最大 8 MB')
+   env=environment('check')
+   if env['state']!='ready':raise ValueError(env['msg'])
    with lock:
     if any(0<=x['pct']<100 for x in jobs.values()):raise ValueError('请等待当前任务完成')
     key=time.strftime('%Y%m%d%H%M%S')+secrets.token_hex(2)
