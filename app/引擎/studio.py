@@ -133,7 +133,7 @@ def render(args):
  if args.brand:return brand.render(args,out,vf)
  cmd=[ff,'-n','-loglevel','error','-filter_threads','3','-i',args.video,'-i',args.audio,'-map','0:v','-map','1:a','-vf',vf,'-c:v','libx264','-threads','4','-preset','veryfast','-crf','17','-pix_fmt','yuv420p','-color_primaries','bt709','-colorspace','bt709','-color_trc','bt709','-c:a','aac','-b:a','192k','-movflags','+faststart','-shortest']
  if args.seconds:cmd+=['-t',str(args.seconds)]
- sp.run(cmd+[str(out/'电影金.mp4')],check=True)
+ sp.run(cmd+[str(out/'电影金.mp4')],check=True,creationflags=getattr(sp,'CREATE_NO_WINDOW',0))
 if __name__=='__main__':
  parser=argparse.ArgumentParser()
  parser.add_argument('--client',default='__BRAND__')

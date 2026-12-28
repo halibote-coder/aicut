@@ -23,7 +23,7 @@ def mainclip(fs):
  if not fs:raise ValueError('没有找到视频，请选择有口播视频的目录')
  return max(fs,key=lambda p:('口播' in p.stem,p.stat().st_size))
 def run(*a):
- return sp.check_output([ff,'-nostdin','-v','error','-n',*a],stderr=sp.PIPE)
+ return sp.check_output([ff,'-nostdin','-v','error','-n',*a],stderr=sp.PIPE,creationflags=getattr(sp,'CREATE_NO_WINDOW',0))
 def speech(p):
  import sherpa_onnx
  m=next(W.glob('sherpa-onnx-paraformer*'))
@@ -73,7 +73,7 @@ def plan(folder,title,fs,job,report):
  (job/'请求.txt').write_text(prompt,encoding='utf8')
  ans=job/'决策.txt'
  with (job/'events.jsonl').open('wb') as out,(job/'codex.log').open('wb') as err:
-  r=sp.run([os.getenv('AICUT_CODEX','codex'),'exec','--skip-git-repo-check','-s','read-only','--json','-C',str(ROOT),'-o',str(ans),*image,'-'],input=prompt.encode(),stdout=out,stderr=err,timeout=900)
+  r=sp.run([os.getenv('AICUT_CODEX','codex'),'exec','--skip-git-repo-check','-s','read-only','--json','-C',str(ROOT),'-o',str(ans),*image,'-'],input=prompt.encode(),stdout=out,stderr=err,timeout=900,creationflags=getattr(sp,'CREATE_NO_WINDOW',0))
  if r.returncode or not ans.exists():raise ValueError('Codex 连接失败，请确认已登录并检查网络后重试')
  raw=ans.read_text(encoding='utf8');d=json.loads(raw[raw.index('{'):raw.rindex('}')+1])
  cuts=[];used=set()
@@ -133,7 +133,7 @@ def make(folder,title,job,report):
  cmd=[sys.executable,'引擎/studio.py','--brand','--video',v,'--audio',audio,'--srt',job/'字幕.srt','--title',title,'--subtitle',sub]
  def build(flags):
   with (job/'制作.log').open('ab') as log:
-   return Path(sp.check_output(cmd+flags,stderr=log,env={**os.environ,'PYTHONUTF8':'1'}).decode().strip().splitlines()[-1])
+   return Path(sp.check_output(cmd+flags,stderr=log,env={**os.environ,'PYTHONUTF8':'1'},creationflags=getattr(sp,'CREATE_NO_WINDOW',0)).decode().strip().splitlines()[-1])
  report(62,'正在合成封面和 4K 字幕')
  movie=build([])/'__BRAND__动态版.mp4'
  report(90,'正在打包剪映工程')

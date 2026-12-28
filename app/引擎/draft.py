@@ -11,7 +11,7 @@ def export(args,out,ass):
   if not dst.exists():shutil.copy2(src,dst)
   return str(dst)
  def track(kind,label):return project.append_track(j.TrackSpec(getattr(j.TrackType,kind),label))
- def run(*xs):sp.run([ff,'-n','-v','error',*xs],check=True)
+ def run(*xs):sp.run([ff,'-n','-v','error',*xs],check=True,creationflags=getattr(sp,'CREATE_NO_WINDOW',0))
  R=j.Timerange
  main=track('video','主画面')
  mat=j.VideoMaterial(copy(args.video));end=mat.duration

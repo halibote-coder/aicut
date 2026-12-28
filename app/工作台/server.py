@@ -22,6 +22,8 @@ def work(j,folder):
   j.update(video=str(v),draft=str(z));report(100,'制作完成')
  except Exception as exc:
   (job/'异常.log').write_text(traceback.format_exc(),encoding='utf8')
+  if getattr(exc,'returncode',0) in (3221225786,-1073741510):
+   report(-1,'视频处理进程被中断，请重新制作。');return
   report(-1,str(exc)[:140] if type(exc)==ValueError else '处理失败，请检查素材、网络和磁盘空间。详情见任务日志。')
 def pick():
  import tkinter as tk

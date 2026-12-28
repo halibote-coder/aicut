@@ -13,7 +13,7 @@ def db():
  CREATE TABLE IF NOT EXISTS revisions(id INTEGER PRIMARY KEY,client TEXT,parent INTEGER,note TEXT,params TEXT);''')
  return d
 def analyze(p):
- raw=sp.check_output([ff,'-v','error','-threads','2','-i',str(p),'-vf','fps=4,scale=90:160','-pix_fmt','rgb24','-f','rawvideo','-'])
+ raw=sp.check_output([ff,'-v','error','-threads','2','-i',str(p),'-vf','fps=4,scale=90:160','-pix_fmt','rgb24','-f','rawvideo','-'],creationflags=getattr(sp,'CREATE_NO_WINDOW',0))
  x=np.frombuffer(raw,np.uint8).reshape(-1,160,90,3).astype('f')
  if len(x)<2:raise ValueError(p)
  y=x@np.array([.213,.715,.072],dtype='f')

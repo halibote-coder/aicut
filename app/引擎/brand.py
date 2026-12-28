@@ -63,6 +63,6 @@ def render(args,out,vf):
  g+=''.join(layers)+f'amix=inputs={len(layers)}:normalize=0:duration=first,alimiter=limit=0.96:level=false:latency=1[a]'
  cmd+=['-filter_complex',g,'-map','[v]','-map','[a]','-threads','4','-c:v','libx264','-preset','veryfast','-crf','17','-color_primaries','bt709','-colorspace','bt709','-color_trc','bt709','-c:a','aac','-b:a','192k','-movflags','+faststart','-shortest']
  if args.seconds:cmd+=['-t',str(args.seconds)]
- sp.run(cmd+[str(out/'__BRAND__动态版.mp4')],check=True)
+ sp.run(cmd+[str(out/'__BRAND__动态版.mp4')],check=True,creationflags=getattr(sp,'CREATE_NO_WINDOW',0))
 
 

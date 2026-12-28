@@ -29,11 +29,11 @@ def web_mix(video):
  b[-tail:]*=np.linspace(1,0,tail)[:,None]
  save(job/'配乐.wav',b)
  mix=job/'口播配乐.wav'
- sp.run([ff,'-v','error','-n','-i',job/'人声.wav','-i',job/'配乐.wav','-filter_complex','amix=inputs=2:normalize=0','-c:a','pcm_f32le',mix],check=True)
+ sp.run([ff,'-v','error','-n','-i',job/'人声.wav','-i',job/'配乐.wav','-filter_complex','amix=inputs=2:normalize=0','-c:a','pcm_f32le',mix],check=True,creationflags=getattr(sp,'CREATE_NO_WINDOW',0))
  (job/'声音设置.json').write_text(json.dumps(cfg,ensure_ascii=False,indent=2),encoding='utf8')
  return mix
 def decode(src,filters='anull'):
- return np.frombuffer(sp.check_output([ff,'-v','error','-i',str(src),'-af',filters,'-ar','48000','-ac','2','-f','f32le','-']),'<f4').reshape(-1,2)
+ return np.frombuffer(sp.check_output([ff,'-v','error','-i',str(src),'-af',filters,'-ar','48000','-ac','2','-f','f32le','-'],creationflags=getattr(sp,'CREATE_NO_WINDOW',0)),'<f4').reshape(-1,2)
 def steady(x):
  # Measure music alone every 100 ms, smooth correction over three seconds.
  h=rate//10
@@ -44,5 +44,5 @@ def steady(x):
  gain=smooth(np.clip(cfg['配乐RMS']-db,-18,5),7)
  return x*np.interp(np.arange(len(x)),(np.arange(len(p))+.5)*h,10**(gain/20))[:,None]
 def save(path,x):
- sp.run([ff,'-v','error','-y','-f','f32le','-ar','48000','-ac','2','-i','-','-af','alimiter=limit=0.86:level=false:latency=1',str(path)],input=x.astype('<f4').tobytes(),check=True)
+ sp.run([ff,'-v','error','-y','-f','f32le','-ar','48000','-ac','2','-i','-','-af','alimiter=limit=0.86:level=false:latency=1',str(path)],input=x.astype('<f4').tobytes(),check=True,creationflags=getattr(sp,'CREATE_NO_WINDOW',0))
 
