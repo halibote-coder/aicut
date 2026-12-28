@@ -53,7 +53,7 @@ def render(args,out,vf):
  g="[2:v]setpts=PTS-STARTPTS,scale=720:1280,setsar=1,format=yuv420p[photo];[3:v]setpts=PTS-STARTPTS,crop="+cfg['logoCrop']+",scale=249:169,format=yuva420p,lut=y=45:u=142:v=112:a=255,lumakey=threshold=0.8:tolerance=0.04[mark];"
  g=g.split('[3:v]')[0]+"[3:v]setpts=PTS-STARTPTS,crop="+cfg['logoCrop']+",scale=249:169,format=yuva420p,lumakey=threshold=0.78:tolerance=0.36:softness=0.06,lut=y=58:u=150:v=107:a=val*0.76[mark];"
  g+="color=c=0x4296e9:s=720x1280:d=0.4,format=yuva420p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='220*clip((Y-690)/430,0,1)'[blue];[photo][blue]overlay[ph];[ph][mark]overlay=403:978,setpts=PTS-STARTPTS[cover];"
- g+="[0:v]fps=30,scale=720:1280,setsar=1[base];[base][cover]overlay=enable='eq(n,0)':eof_action=pass,"+vf+"[v];"
+ g+="[0:v]fps=30,scale=1080:1920,setsar=1[base];[cover]scale=1080:1920[poster];[base][poster]overlay=enable='eq(n,0)':eof_action=pass,"+vf+"[v];"
  layers=['[1:a]']
  for i,(name,times) in enumerate(cues(args,out)):
   src=next(s for s in lib['audio'] if Path(s).name==name);cmd+=['-i',src]

@@ -77,6 +77,19 @@ class H(BaseHTTPRequestHandler):
   if self.headers.get('Host')!=host or self.headers.get('X-Studio')!=token or self.headers.get('Origin')!='http://'+host:return self.send_error(403)
   try:
    data=json.loads(self.rfile.read(min(8192,int(self.headers['Content-Length']))))
+   if self.path=='/trace':
+    key=data.get('id','')
+    if key not in jobs or not re.fullmatch('[0-9a-f]{18}',key):return self.send({})
+    path=tasks/key
+    def readfile(name):
+     f=path/name
+     return f.read_text(encoding='utf8',errors='replace') if f.is_file() else ''
+    events={}
+    for line in readfile('events.jsonl').splitlines():
+     try:
+      event=json.loads(line);events[event['type']]=event
+     except (ValueError,KeyError):pass
+    return self.send(dict(thread=events.get('thread.started',{}).get('thread_id'),done='turn.completed' in events,prompt=readfile('请求.txt'),reply=readfile('决策.txt'),applied=readfile('执行.json'),image=(path/'素材索引.jpg').exists()))
    name=pick() if self.path=='/pick' else data.get('dir','').strip().strip('"')
    if not name:return self.send({})
    if not re.match(r'^[a-zA-Z]:[\\/]',name):raise ValueError('请使用本机完整路径')
@@ -89,7 +102,7 @@ class H(BaseHTTPRequestHandler):
    with lock:
     if any(0<=x['pct']<100 for x in jobs.values()):raise ValueError('请等待当前任务完成')
     key=time.strftime('%Y%m%d%H%M%S')+secrets.token_hex(2)
-    j=dict(id=key,title=title,pct=1,msg='准备素材');(tasks/key).mkdir();save(j);jobs[key]=j
+    j=dict(id=key,title=title,pct=1,msg='准备素材');(tasks/key).mkdir();(tasks/key/'要求.txt').write_text(str(data.get('brief',''))[:500],encoding='utf8');save(j);jobs[key]=j
    Thread(target=work,args=(j,folder)).start();self.send({'id':key})
   except ValueError as e:self.send({'error':str(e)},400)
   except Exception:self.send({'error':'无法打开该目录，请检查路径或权限'},400)

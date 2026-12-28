@@ -75,7 +75,14 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
   plan.append([round(a,3),b,txt,role,font,move,size])
  for i,(a,b,s) in enumerate(rows):
   k=next((v for v in sorted(p['keywords'],key=len,reverse=True) if s.endswith(v)),None)
-  if re.fullmatch(r'(告别了|迎来了|在)?20\d\d',s):
+  focus=next((word for word in p.get('focus',[]) if word in s),None)
+  if focus and b-a>=.65 and a-last>=1.2:
+   before,_,after=s.partition(focus)
+   if before:add(a,b,before,360,base-154,48,'注释')
+   add(a+.09,b,focus,360,base-32,108,'结尾' if i==len(rows)-1 else '重点','pop',True)
+   if after:add(a,b,after,360,base+73,48,'正文')
+   last=a
+  elif re.fullmatch(r'(告别了|迎来了|在)?20\d\d',s):
    if s[:-4]:add(a,b,s[:-4],245,base-158,59,'注释')
    add(a+.1,b,s[-4:],375,base-25,151,'标题','slide' if i else 'turn',i!=0)
   elif k and a-last>=gap and b-a>.75:
@@ -99,7 +106,11 @@ def render(args):
  names=inventory()
  missing=[k for k,v in names.items() if not v]
  if args.strict and missing:raise ValueError('缺少字体 '+str(missing))
- rows=list(parse(args.srt));ass,plan=design(rows,p,ref,names)
+ rows=list(parse(args.srt))
+ focusfile=Path(args.srt).with_name('重点.json')
+ if focusfile.exists():
+  p=dict(p,focus=read(focusfile))
+ ass,plan=design(rows,p,ref,names)
 
  out=Path('输出')/(client+'-'+time.strftime('%Y%m%d-%H%M%S')+'-'+str(time.time_ns()%100000))
  out.mkdir(parents=True)
