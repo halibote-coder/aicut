@@ -156,6 +156,20 @@ class H(BaseHTTPRequestHandler):
    return self.send([{**{k:j[k] for k in ['id','title','pct','msg']},'mode':j.get('mode','reference' if (tasks/j['id']/'参考封面.jpg').exists() else 'auto'),'hasVideo':Path(j.get('video','')).is_file(),'hasDraft':Path(j.get('draft','')).is_file(),'taskNo':j.get('taskNo',''),'version':j.get('version',1),'parent':j.get('parent',''),'reference':(tasks/j['id']/'参考封面.jpg').is_file(),'linked':bool(j.get('folder') and Path(j['folder']).is_dir()),'cover':(tasks/j['id']/'封面.jpg').is_file(),'ready':all(Path(j.get(k,'')).is_file() for k in ['video','draft'])} for j in items])
   try:
    _,key,kind=u.path.split('/')
+   if key in jobs and kind=='diagnostic' and jobs[key]['pct']<0:
+    job=tasks/key
+    files={f.name:f.stat().st_size for f in job.iterdir() if f.name in ['请求.txt','语音.json','人物候选.jpg','素材索引.jpg','决策.txt','events.jsonl','codex.log']}
+    info=dict(id=key,version='__VERSION__',sizes=files,events=[])
+    if (job/'任务诊断.json').exists():info['cli']=json.loads((job/'任务诊断.json').read_text(encoding='utf8'))
+    if (job/'events.jsonl').exists():
+     for line in (job/'events.jsonl').read_text(encoding='utf8',errors='ignore').splitlines():
+      try:kindname=json.loads(line).get('type')
+      except Exception:continue
+      if kindname in ('thread.started','turn.started','turn.completed','turn.failed','error'):info['events'].append(kindname)
+    msg=(job/'codex.log').read_text(encoding='utf8',errors='ignore') if (job/'codex.log').exists() else ''
+    if msg and 'cli' not in info:info['hint']=classify_cli(msg,None)[0]
+    data=json.dumps(info,ensure_ascii=False,indent=2).encode()
+    self.send_response(200);self.send_header('Content-Type','application/json');self.send_header('Content-Disposition',f'attachment; filename="diagnostic-{key}.json"');self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data);return
    if key not in jobs or kind not in ('video','draft','cover'):raise KeyError()
    path=tasks/key/'封面.jpg' if kind=='cover' else Path(jobs[key][kind]);size=path.stat().st_size
   except Exception:return self.send_error(404)

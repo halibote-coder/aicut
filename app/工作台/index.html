@@ -146,7 +146,7 @@ $('#submitRevision').onclick=async()=>{
 }
 function displayTitle(j){return (j.taskNo?'['+j.taskNo+'] ':'')+j.title+' · V'+j.version}
 async function refresh(){let rows=await(await fetch('/jobs')).json();busy=rows.some(x=>x.pct>=0&&x.pct<100);$('#go').disabled=busy||!envReady;$('#go').textContent=busy?'正在制作中…':'开始制作'
-if(!rows.length){$('video').hidden=$('.controls').hidden=true;$('#progress').hidden=false;$('#pct').textContent='';$('progress').hidden=true;$('#step').textContent='成片将在这里显示';$('#state').textContent='等待制作';return} $('progress').hidden=false;let j=rows.find(x=>x.id===selected)||rows[0];selected=j.id;let mark=JSON.stringify([selected,rows]);if(mark===last){if(j.pct===32)trace(selected).catch(()=>{});return}last=mark;$('#reason').textContent='';$('#traceBody').textContent='';trace(selected).catch(()=>$('#traceState').textContent='暂时无法读取');$('#caption').textContent=j.title;$('#state').textContent=j.pct<0?'未完成':j.pct===100?j.msg:'制作中'
+if(!rows.length){$('video').hidden=$('.controls').hidden=true;$('#progress').hidden=false;$('#pct').textContent='';$('progress').hidden=true;$('#step').textContent='成片将在这里显示';$('#state').textContent='等待制作';return} $('progress').hidden=false;let j=rows.find(x=>x.id===selected)||rows[0];selected=j.id;let mark=JSON.stringify([selected,rows]);if(mark===last){if(j.pct===40&&$('#trace').open)trace(selected).catch(()=>{});return}last=mark;$('#reason').textContent='';$('#traceBody').textContent='';trace(selected).catch(()=>$('#traceState').textContent='暂时无法读取');$('#caption').textContent=j.title;$('#state').textContent=j.pct<0?'未完成':j.pct===100?j.msg:'制作中'
 $('#revise').hidden=!j.ready||j.id==='sample';$('#revise').disabled=busy||!envReady
 $('#caption').textContent=displayTitle(j)
 $('#revise').onclick=()=>openRevision(j);function openRevision(j){source=j;folder='';$('#revisionNo').value=j.taskNo||'';resetRef('altRef',j.reference);choose('altRef',j.mode||'auto');$('#newTitle').value=j.title;$('#changes').value='';$('#revisionError').textContent='';$('#sourceLabel').textContent='基于 '+displayTitle(j);$('#sourcePath').textContent=j.linked?'将自动复用原素材，换位置可重新关联。':'请首次关联素材文件夹。';$('#revision').showModal()}
@@ -154,7 +154,7 @@ let v=$('video');if(v.dataset.playing!==j.id||!j.ready){v.dataset.playing=j.read
 if(j.ready){v.src='/'+j.id+'/video';$('#mp4').href=v.src+'?download';$('#zip').href='/'+j.id+'/draft?download'}else{$('#pct').textContent=j.pct<0?'':j.pct+'%';$('progress').value=Math.max(0,j.pct);$('#step').textContent=j.pct===100?'输出文件已移走':j.msg}
 }
 $('#list').replaceChildren();for(let x of rows){let b=document.createElement('button');b.className='row '+(x.id===selected?'active':'');for(let t of [displayTitle(x),x.id==='sample'?'预览样例':x.id.slice(4,6)+'/'+x.id.slice(6,8)+' '+x.id.slice(8,10)+':'+x.id.slice(10,12),x.pct<0?'未完成':x.pct===100?(x.ready?'预览':'文件不全'):x.pct+'%']){let n=document.createElement(b.children.length?'small':'b');n.textContent=t;b.append(n)}b.onclick=()=>{selected=x.id;refresh()};const row=document.createElement('div');row.className='historyRow';row.append(b)
-for(const [kind,text,yes] of [['video','下载成片',x.hasVideo],['draft','下载剪映草稿',x.hasDraft]]){
+for(const [kind,text,yes] of [['video','下载成片',x.hasVideo],['draft','下载剪映草稿',x.hasDraft],['diagnostic','下载诊断',x.pct<0]]){
  if(!yes)continue
  const a=document.createElement('a');a.href='/'+x.id+'/'+kind+'?download';a.download='';a.textContent=text;a.setAttribute('aria-label',text+' '+displayTitle(x));row.append(a)
 }
