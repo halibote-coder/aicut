@@ -4,7 +4,10 @@ rate=48000
 def web_mix(video):
  job=video.parent
  bed=job/'music.mp3' if (job/'music.mp3').exists() else ROOT/'二稿/bed0.wav'
- if not bed.is_file():raise ValueError('__BRAND__配乐文件缺失，请恢复二稿/bed0.wav')
+ if not bed.is_file():
+  from variation import data
+  bed=job/'music.mp3'
+  bed.write_bytes(data('music0.mp3'))
  v=decode(video).copy()
  rms=float(v.std())
  if rms<1e-5:raise ValueError('初剪人声为空，请检查口播音轨')

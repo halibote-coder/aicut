@@ -11,7 +11,7 @@ def cues(args,out):
  f=Path(args.srt).with_name('风格.json')
  if f.exists():
   fx=read(f)['fx']
-  return [('fx%d.wav'%(fx+2*i),v) for i,v in enumerate(groups) if v and fx>=0]
+  return [(read(f).get('sounds',['fx%d.wav'%fx,'fx%d.wav'%(fx+2)])[i],v) for i,v in enumerate(groups) if v and fx>=0]
  return [(CUES[i][0],v) for i,v in enumerate(groups) if v]
 def package(args,out,ass,plan):
  cfg=read(Path('客户')/args.client/'封面.json')
@@ -108,7 +108,7 @@ def render(args,out,vf):
  first=sum(x=='-i' for x in cmd)
  layers=['[1:a]']
  for i,(name,times) in enumerate(cues(args,out)):
-  src=Path(args.srt).with_name(name) if name.startswith('fx') else next(s for s in lib['audio'] if Path(s).name==name);cmd+=['-i',src]
+  src=Path(args.srt).with_name(name) if name.startswith(('fx','sound')) else next(s for s in lib['audio'] if Path(s).name==name);cmd+=['-i',src]
   g+=f'[{first+i}:a]atrim=duration=0.62,asetpts=PTS-STARTPTS,afade=out:st=0.46:d=0.15,volume={sound_cfg["包装音量"]},asplit={len(times)}'+''.join(f'[x{i}{j}]' for j in range(len(times)))+';'
   for j,t in enumerate(times):
    g+=f'[x{i}{j}]adelay={int(1000*t)}:all=1[a{i}{j}];';layers.append(f'[a{i}{j}]')

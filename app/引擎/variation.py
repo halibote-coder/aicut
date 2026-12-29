@@ -12,15 +12,17 @@ def choose(job,brief,title,decision,previous):
  _,recent=files_for(job)
  try:last=json.loads(recent.read_text('utf8'))
  except (ValueError,OSError):last={}
- def pick(items,k):return rng.choice([v for v in items if v!=last.get(k)] or items)
+ def pick(items,k):
+  recent=[last.get(k),last.get('previous',{}).get(k)]
+  return rng.choice([v for v in items if v not in recent] or [v for v in items if v!=recent[0]] or items)
  mood=next((k for k,rx in [('温暖','温暖|温柔|柔和|舒缓|治愈'),('商务','商务|科技|严肃|专业'),('活力','活力|欢快|轻快|动感')] if re.search(rx,brief)),None)
  hint=decision.get('mood')
- theme=mood or old.get('theme') or (hint if hint in list(options) and hint!=last.get('theme') else pick(list(options),'theme'))
+ theme=mood or old.get('theme') or (hint if hint in list(options) and hint not in (last.get('theme'),last.get('previous',{}).get('theme')) else pick(list(options),'theme'))
  track,font,color,effects=options[theme]
  def value(key,default,choices):
   return next((v for rx,v in choices if re.search(rx,brief,re.I)),old.get(key,default) if not mood else default)
- music=value('music',pick([track,(track+1)%3],'music') if not mood else track,[('(?:不要|去掉|无|关闭|取消|不用|不加)(?:背景)?(?:音乐|配乐|BGM)|纯人声',-1),('钢琴|吉他',0),('电子',1),('马林巴',2)])
- fx=value('fx',pick([0,1],'fx'),[('不要音效|无音效|关闭音效|去掉音效|纯人声',-1)])
+ music=value('music',pick([track,track,3,(track+1)%3,(track+2)%3],'music') if not mood else track,[('(?:不要|去掉|无|关闭|取消|不用|不加)(?:背景)?(?:音乐|配乐|BGM)|纯人声',-1),('钢琴|吉他',0),('电子',1),('马林巴',2)])
+ fx=value('fx',pick([0,1,2,3,4],'fx'),[('不要音效|无音效|关闭音效|去掉音效|纯人声',-1)])
  face=value('font',font,[('宋体|粗宋','Source Han Serif CN Heavy'),('楷体','KaiTi'),('黑体|粗体','Microsoft YaHei'),('细体','Microsoft YaHei Light')])
  tint=value('color',color,[('白色|白字','FFFFFF'),('黄色|金色','FFCF55'),('蓝色','92DBFF'),('红色','FF6559')])
  effect=value('effect',pick(effects,'effect'),[('静态|不要动效|无动效|不要动画|不要特效','静态'),('淡入|渐显','渐显'),('弹入|弹跳','弹入'),('滑入|平移','向右露出'),('字幕放大|放大入场','放大')])
@@ -40,10 +42,12 @@ def choose(job,brief,title,decision,previous):
    if k in brief and f:look['font']=look['body']=f;break
  if look['music']>=0:(job/'music.mp3').write_bytes(data('music%d.mp3'%look['music']))
  if fx>=0:
-  for j in range(2):
-   name='fx%d.wav'%(fx+2*j)
-   (job/name).write_bytes(data(name))
- for path in [job/'风格.json',recent]:path.write_text(json.dumps(look,ensure_ascii=False),encoding='utf8')
+  pairs=[['fx0.wav','fx2.wav'],['fx1.wav','fx3.wav'],['sounddef459.mp3','sound82e224.mp3'],['soundd6f706.mp3','sounda09949.mp3'],['sounda36327.mp3','soundfd8b75.mp3']]
+  look['sounds']=pairs[fx]
+  for name in pairs[fx]:(job/name).write_bytes(data(name))
+ (job/'风格.json').write_text(json.dumps(look,ensure_ascii=False),encoding='utf8')
+ if not previous:
+  recent.write_text(json.dumps(dict(look,previous={k:last.get(k) for k in ['theme','music','fx']}),ensure_ascii=False),encoding='utf8')
  return look
 # Store only normalized editing choices, never free-form client text.
 import hashlib

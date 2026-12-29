@@ -33,7 +33,7 @@ def export(args,out,ass):
   if read(out/'包装来源.json')['cover'].get('mode')!='none':project.add_segment(j.VideoSegment(str(cover),R(0,33333),volume=0),track('video','首帧封面'))
   run('-i',cover,'-frames:v','1',path/'draft_cover.jpg')
   for name,times in brand.cues(args,out):
-   file=copy(str(Path(args.srt).with_name(name)) if name.startswith('fx') else next(p for p in read('学习中心/动态排版.json')['audio'] if Path(p).name==name))
+   file=copy(str(Path(args.srt).with_name(name)) if name.startswith(('fx','sound')) else next(p for p in read('学习中心/动态排版.json')['audio'] if Path(p).name==name))
    mat=j.AudioMaterial(file);tr=track('audio',name)
    for t in times:
     if t<end/1e6-.62:project.add_segment(j.AudioSegment(mat,R(round(t*1e6),min(mat.duration,620000)),volume=brand.sound_cfg['包装音量']),tr)

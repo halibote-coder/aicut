@@ -281,27 +281,50 @@ def camera_filter(move,length):
 def compose(job,main,cuts):
  f=job/'执行.json'
  camera=json.loads(f.read_text(encoding='utf8')).get('camera',{}) if f.exists() else {}
- sub=[];t=0;clips=[]
+ sub=[];frames=0;clips=[];nominal=0;timing=[]
  fit='scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,setsar=1,fps=30'
- def stamp(t):return time.strftime('%H:%M:%S',time.gmtime(t))+',%03d'%int(t%1*1000)
- for i,(a,z,s,extra) in enumerate(cuts):
-  length=z-a
-  args=['-ss',str(a),'-t',str(length),'-i',main]
-  g='[0:v]'+fit+camera_filter(camera.get(str(i)),length)+'[v]'
-  if extra:
-   args+=['-t',str(min(3.5,length)),'-i',extra];g+=';[1:v]'+fit+'[b];[v][b]overlay=eof_action=pass:repeatlast=0[final]'
-  name=f'{i}.ts'
-  af='aresample=48000,'+cfg['人声滤镜']+f',afade=in:d=0.008,afade=out:st={max(0,length-.022)}:d=0.022'
-  run(*args,'-filter_complex',g,'-map','[final]' if extra else '[v]','-map','0:a:0','-af',af,'-ac','2','-c:a','aac','-c:v','libx264','-preset','veryfast','-crf','15','-pix_fmt','yuv420p','-f','mpegts',job/name)
-  clips.append("file '"+name+"'")
-  words=lines(s);total=sum(map(len,words));j=0
-  for word in words:
-   sub.append(f'{len(sub)+1}\n{stamp(t+length*j/total)} --> {stamp(t+length*(j+len(word))/total)}\n{word}\n')
-   j+=len(word)
-  t+=length
+ def stamp(n):
+  ms=round(n*1000/30)
+  return time.strftime('%H:%M:%S',time.gmtime(ms//1000))+',%03d'%(ms%1000)
+ pcm=job/'speech.pcm'
+ with pcm.open('wb') as audio:
+  for i,(a,z,s,extra) in enumerate(cuts):
+   nominal+=z-a
+   count=max(1,round(nominal*30)-frames)
+   length=count/30
+   args=['-ss',str(a),'-t',str(z-a),'-i',main]
+   g='[0:v]'+fit+camera_filter(camera.get(str(i)),length)+'[v]'
+   if extra:
+    args+=['-t',str(min(3.5,length)),'-i',extra];g+=';[1:v]'+fit+'[b];[v][b]overlay=eof_action=pass:repeatlast=0[final]'
+   g+=';'+('[final]' if extra else '[v]')+f'tpad=stop_mode=clone:stop_duration=0.15,trim=end_frame={count},setpts=N/(30*TB)[sync]'
+   name=f'clip{i}.mp4'
+   af='aresample=48000,'+cfg['人声滤镜']+f',apad,atrim=end_sample={count*1600},afade=in:d=0.008,afade=out:st={max(0,length-.022)}:d=0.022'
+   raw=run(*args,'-filter_complex',g,'-map','[sync]','-an','-c:v','libx264','-preset','veryfast','-crf','15','-pix_fmt','yuv420p','-video_track_timescale','90000',job/name,'-map','0:a:0','-af',af,'-ac','2','-ar','48000','-f','s16le','-')
+   if len(raw)!=count*6400:raise ValueError('片段音频采样数异常')
+   audio.write(raw)
+   clips.append("file '"+name+"'\nduration %.9f"%length)
+   words=lines(s)
+   if count<len(words):words=[s]
+   energy=np.sqrt(np.mean(np.frombuffer(raw,'<i2').astype(float).reshape(count,-1)**2,axis=1))
+   weights=[max(1,len(re.sub(r'[^\w]','',w))) for w in words]
+   start=0
+   for j,word in enumerate(words):
+    end=count
+    if j<len(words)-1:
+     target=round(count*sum(weights[:j+1])/sum(weights))
+     lo=max(start+1,target-5);hi=min(count-(len(words)-j-1),target+5)
+     end=min(range(lo,hi+1),key=lambda k:energy[k]+abs(k-target)*.07*energy.mean()) if hi>=lo else start+1
+    sub.append(f'{len(sub)+1}\n{stamp(frames+start)} --> {stamp(frames+end)}\n{word}\n')
+    start=end
+   frames+=count
+   timing.append([i,round(nominal,4),frames,frames*1600])
+ (job/'同步.json').write_text(json.dumps(timing),encoding='utf8')
  (job/'clips.txt').write_text('\n'.join(clips),encoding='utf8');(job/'字幕.srt').write_text('\n'.join(sub),encoding='utf8')
- run('-f','concat','-safe','1','-i',job/'clips.txt','-c','copy',job/'初剪.mp4')
+ run('-f','concat','-safe','1','-i',job/'clips.txt','-f','s16le','-ar','48000','-ac','2','-i',pcm,'-map','0:v','-map','1:a','-c:v','copy','-c:a','aac','-b:a','192k',job/'初剪.mp4')
+ pcm.unlink()
+ for i in range(len(cuts)):(job/f'clip{i}.mp4').unlink()
  return job/'初剪.mp4'
+
 def delivery_name(job):
  state=job/'state.json'
  number=json.loads(state.read_text(encoding='utf8')).get('taskNo','') if state.exists() else ''

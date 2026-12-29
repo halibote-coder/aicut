@@ -14,7 +14,7 @@ with zipfile.ZipFile('app.zip','w',zipfile.ZIP_STORED) as z:
   data=(Path('app')/name).read_text(encoding='utf8')
   if name=='引擎/variation.py':
    import base64
-   assets={f:base64.b64encode((Path('pack')/f).read_bytes()).decode() for f in ['layout.json']+['fx%d.wav'%i for i in range(4)]+['music%d.mp3'%i for i in range(3)]}
+   assets={f:base64.b64encode((Path('pack')/f).read_bytes()).decode() for f in ['layout.json']+['fx%d.wav'%i for i in range(4)]+['music%d.mp3'%i for i in range(4)]+sorted(x.name for x in Path('pack').glob('sound*.mp3'))}
    data=data.replace('PACK=None','PACK='+repr(assets))
   if name=='工作台/make.py':
    text=Path('EDITING.md').read_text(encoding='utf8')
