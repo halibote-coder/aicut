@@ -48,6 +48,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
  base=int(max(.59,min(.68,ref['gold_y']))*1280)
  if ref.get('ocr_y'):base=int(.6*base+.4*1280*max(.55,min(.71,ref['ocr_y'])))
+ if p.get('look'):base=max(730,min(934,base+p['look']['offset']))
  gap=max(1.25,min(4,ref['shot']*.7))/p['pace'];last=-10
  plan=[]
  def add(a,b,txt,x,y,size,role,move='up',gold=False):
@@ -67,9 +68,15 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
   if move=='pop':pos=fr'\pos({x},{y})\fscx75\fscy75\t(0,120,\fscx107\fscy107)\t(120,240,\fscx100\fscy100)'
   if move=='turn':pos=fr'\pos({x},{y})\frz-16\t(0,210,\frz0)'
   if move=='vert':txt=r'\N'.join(txt)
+  look=p.get('look')
+  if look:
+   if role in ('重点','标题','结尾'):font=look['font'];col=look['color'][4:]+look['color'][2:4]+look['color'][:2]
+   elif look.get('body'):font=look['body']
+   elif look['theme']=='温暖':font='Microsoft YaHei Light'
+   if look['effect']=='静态':pos=fr'\pos({x},{y})'
   bold=0 if role=='注释' else 1
   ass+=fr'Dialogue: 0,{stamp(a)},{stamp(b)},M,,0,0,0,,{{{pos}\fn{font}\b{bold}\fs{size}\c&H{col}&\fad(48,70)}}{txt}'+'\n'
-  if role in ('重点','标题','结尾') and size>=85 and move!='vert':
+  if role in ('重点','标题','结尾') and size>=85 and move!='vert' and (not look or look['effect']!='静态'):
    right=min(640,x+int(size*len(txt)*.42));left=max(80,2*x-right)
    ass+=fr'Dialogue: 1,{stamp(a+.08)},{stamp(b)},M,,0,0,0,,{{\an7\pos({left},{int(y+size*.6)})\p1\bord0\shad0\c&H{col}&\fscx1\t(0,310,\fscx100)\fad(60,110)}}m 0 0 l {right-left} 0 {right-left} 3 0 3'+'\n'
   plan.append([round(a,3),b,txt,role,font,move,size])
@@ -110,6 +117,10 @@ def render(args):
  focusfile=Path(args.srt).with_name('重点.json')
  if focusfile.exists():
   p=dict(p,focus=read(focusfile))
+ lookfile=Path(args.srt).with_name('风格.json')
+ if lookfile.exists():
+  look=read(lookfile)
+  p=dict(p,look=look,gold=look['color'],scale=p['scale']*look['scale'])
  ass,plan=design(rows,p,ref,names)
 
  out=Path('输出')/(client+'-'+time.strftime('%Y%m%d-%H%M%S')+'-'+str(time.time_ns()%100000))

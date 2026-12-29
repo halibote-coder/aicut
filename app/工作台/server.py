@@ -19,6 +19,10 @@ def work(j,folder):
  def report(n,msg):j.update(pct=n,msg=msg);save(j)
  try:
   v,z=make(folder,j['title'],job,report)
+  try:
+   from variation import history
+   history(job,(job/'要求.txt').read_text('utf8'),True)
+  except Exception:(job/'偏好保存失败.log').write_text(traceback.format_exc(),encoding='utf8')
   j.update(video=str(v),draft=str(z));report(100,'制作完成')
  except Exception as exc:
   (job/'异常.log').write_text(traceback.format_exc(),encoding='utf8')
@@ -46,6 +50,7 @@ def cli_paths():
   if folder.is_absolute():
    yield folder/'codex.exe'
    yield folder/'codex.cmd'
+ yield local/'Microsoft/WinGet/Links/codex.exe'
  yield Path(os.environ['APPDATA'])/'npm/codex.cmd'
  yield from sorted((local/'OpenAI/Codex/bin').glob('*/codex.exe'),key=lambda p:p.stat().st_mtime,reverse=True)
 
@@ -105,9 +110,9 @@ def environment(action):
   result=detect()
   if action=='install' and result['state'] in ('missing','broken'):
    env_result=dict(state='pending',msg='正在从 OpenAI 官方渠道安装，请保持窗口开启…')
-   shell=Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
-   command="""$ErrorActionPreference='Stop';$ProgressPreference='SilentlyContinue';[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; $r=Invoke-WebRequest -UseBasicParsing -Uri 'https://chatgpt.com/codex/install.ps1';$s=[Text.Encoding]::UTF8.GetString($r.RawContentStream.ToArray());if($s -notmatch 'CmdletBinding'){throw 'Invalid response'};Write-Output 'AICUT_SETUP_START';& ([ScriptBlock]::Create($s))"""
-   done=install_cli([str(shell),'-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-Command',command])
+   winget=Path(os.environ['LOCALAPPDATA'])/'Microsoft/WindowsApps/winget.exe'
+   if not winget.is_file():raise RuntimeError('请先安装微软应用安装程序 WinGet')
+   done=install_cli([str(winget),'install','--id','OpenAI.Codex','--exact','--source','winget','--scope','user','--disable-interactivity'])
    result=detect()
    if result['state'] in ('missing','broken'):
     result['msg']='安装未完成，请检查网络或系统安装权限后重试（退出码 '+str(done.returncode)+'）'
@@ -265,7 +270,8 @@ class H(BaseHTTPRequestHandler):
     key=time.strftime('%Y%m%d%H%M%S')+secrets.token_hex(2)
     family=parent.get('family',pid) if parent else key
     version=1+max((x.get('version',1) for x in jobs.values() if x.get('family',x['id'])==family),default=0)
-    j=dict(id=key,mode=mode,title=title,taskNo=number,pct=1,msg='准备素材',folder=str(folder),family=family,version=version,parent=pid if parent else '')
+    profile=parent.get('profile','') if parent else str(data.get('profile','')).strip()[:32]
+    j=dict(id=key,profile=profile,mode=mode,title=title,taskNo=number,pct=1,msg='准备素材',folder=str(folder),family=family,version=version,parent=pid if parent else '')
     (tasks/key).mkdir()
     if content:
      (tasks/key/'参考封面.jpg').write_bytes(content)

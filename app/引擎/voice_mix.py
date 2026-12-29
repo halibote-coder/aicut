@@ -3,7 +3,7 @@ cfg=json.loads((ROOT/'客户/__BRAND__/声音.json').read_text(encoding='utf8'))
 rate=48000
 def web_mix(video):
  job=video.parent
- bed=ROOT/'二稿/bed0.wav'
+ bed=job/'music.mp3' if (job/'music.mp3').exists() else ROOT/'二稿/bed0.wav'
  if not bed.is_file():raise ValueError('__BRAND__配乐文件缺失，请恢复二稿/bed0.wav')
  v=decode(video).copy()
  rms=float(v.std())
@@ -27,6 +27,7 @@ def web_mix(video):
  head=min(n//4,9600);tail=min(n//4,72000)
  b[:head]*=np.linspace(0,1,head)[:,None]
  b[-tail:]*=np.linspace(1,0,tail)[:,None]
+ if (job/'风格.json').exists() and json.loads((job/'风格.json').read_text('utf8'))['music']==-1:b.fill(0)
  save(job/'配乐.wav',b)
  mix=job/'口播配乐.wav'
  sp.run([ff,'-v','error','-n','-i',job/'人声.wav','-i',job/'配乐.wav','-filter_complex','amix=inputs=2:normalize=0','-c:a','pcm_f32le',mix],check=True,creationflags=getattr(sp,'CREATE_NO_WINDOW',0))

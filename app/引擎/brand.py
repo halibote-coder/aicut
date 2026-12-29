@@ -8,12 +8,20 @@ def cues(args,out):
    groups[int(mode=='pop')].append(round(max(0,a-.08),3));last=a
  if Path(args.audio).name=='口播配乐.wav' and not any(groups):
   groups[0].append(.12)
+ f=Path(args.srt).with_name('风格.json')
+ if f.exists():
+  fx=read(f)['fx']
+  return [('fx%d.wav'%(fx+2*i),v) for i,v in enumerate(groups) if v and fx>=0]
  return [(CUES[i][0],v) for i,v in enumerate(groups) if v]
 def package(args,out,ass,plan):
  cfg=read(Path('客户')/args.client/'封面.json')
  state=Path(args.srt).with_name('state.json')
  mode=read(state).get('mode','auto') if state.exists() else 'auto'
  cfg['mode']=mode
+ cfg['title']=args.title or '精彩分享';cfg['subtitle']=args.subtitle or '本期看点'
+ for key in ['logo','logoTime','logoCrop']:cfg.pop(key,None)
+ lookfile=state.with_name('风格.json')
+ look=read(lookfile) if lookfile.exists() else {}
  lib=read('学习中心/动态排版.json')
  motion={}
  for k,r in lib['presets'].items():
@@ -26,8 +34,9 @@ def package(args,out,ass,plan):
   if line.startswith('Dialogue: 0,'):
    a,b,text,role,font,mode,size=plan[idx];idx+=1
    if role in ['标题','重点','结尾']:
-    line=line.replace('\\fn'+font+'\\b1',r'\fnSource Han Serif CN Heavy\b0')
-    plan[idx-1][4]='Source Han Serif CN Heavy'
+    if not look:
+     line=line.replace('\\fn'+font+'\\b1',r'\fnSource Han Serif CN Heavy\b0')
+     plan[idx-1][4]='Source Han Serif CN Heavy'
     coords=re.search(r'\\(?:move|pos)\(([^)]+)\)',line)[1].split(',')
     x,y=map(int,coords[2:4] if len(coords)>2 else coords)
     if mode=='vert':fx=fr'\pos({x},{y})\fad(230,90)'
@@ -39,15 +48,26 @@ def package(args,out,ass,plan):
     else:
      dur=min(350,motion.get('向右滑动',300))
      fx=fr'\move({x-148},{y},{x},{y},0,{dur})\blur7\t(0,{dur},\blur0)\fad(95,85)'
+    if look:
+     effect=look['effect'];dur=min(look['duration'],max(80,int((b-a)*520)))
+     fx=fr'\pos({x},{y})'
+     if effect=='向右露出':fx=fr'\move({x-86},{y},{x},{y},0,{dur})\fad(65,65)'
+     elif effect=='渐显':fx+=fr'\fad({dur},65)'
+     elif effect!='静态':
+      scale={'弹入':72,'放大':82,'生长':92}.get(effect,124)
+      fx+=fr'\fscx{scale}\fscy{scale}\t(0,{dur},0.6,\fscx100\fscy100)\fad(42,65)'
+      if effect=='弹入':fx+=fr'\t({dur},{dur+65},\fscx106\fscy106)\t({dur+65},{dur+145},\fscx100\fscy100)'
+     plan[idx-1][5]='pop' if effect in ['弹入','放大','缩小 II'] else 'slide'
     line=line.split('{')[0]+'{'+fx+r'\fn'+line.split(r'\fn',1)[1]
     line=line.replace(r'\fad(48,70)','')
    if a==0 and cfg['mode']!='none':line=line.replace('0:00:00.00','0:00:00.04',1)
+  if look.get('effect')=='静态':line=line.replace(r'\fad(48,70)','')
   result.append(line)
  if cfg['mode'] in ('direct','none'):
   dump(out/'包装来源.json',dict(cover=cfg,title=args.title,subtitle=args.subtitle,motion=motion))
   return '\n'.join(result)+'\n'
  def clean(s):return re.sub(r'[{}\\\r\n]','',s)[:12]
- title=clean(args.title or cfg['title']);sub=clean(args.subtitle or cfg['subtitle'])
+ title=clean(args.title or '精彩分享');sub=clean(args.subtitle or '本期看点')
  def txt(y,sz,s,b):
   return fr'Dialogue: 5,0:00:00.00,0:00:00.03,M,,0,0,0,,{{\an4\pos(102,{y})\fnMicrosoft YaHei\b{b}\fs{min(sz,int(570/sum(0.55 if c.isascii() else 1 for c in s)))}\bord1\shad3\c&HFFFFFF&}}{s}'
  result.extend([txt(973,82,title,1),txt(1076,53,sub,0),r'Dialogue: 4,0:00:00.00,0:00:00.03,M,,0,0,0,,{\an7\pos(79,895)\p1\bord0\shad0\c&HFFFFFF&}m 0 0 l 64 0 64 14 14 14 14 116 0 116'])
@@ -67,12 +87,11 @@ def package(args,out,ass,plan):
  return '\n'.join(result)+'\n'
 def render(args,out,vf):
  cfg=read(out/'包装来源.json')['cover'];lib=read('学习中心/动态排版.json')
- cmd=[ff,'-n','-v','error','-filter_complex_threads','3','-i',args.video,'-i',args.audio,'-t',str(cfg['frame']+0.04),'-i',args.video,'-ss',str(cfg['logoTime']),'-t','0.4','-i',cfg['logo']]
+ cmd=[ff,'-n','-v','error','-filter_complex_threads','3','-i',args.video,'-i',args.audio,'-t',str(cfg['frame']+0.04),'-i',args.video]
  if 'reference' in cfg:
   cmd[cmd.index(args.video,cmd.index(args.audio,8)+1)]=str(Path(args.srt).with_name('封面人物.png'))
  g="[2:v]scale=1080:1920,reverse,trim=end_frame=1,setpts=PTS-STARTPTS,setsar=1,format=yuv420p[photo];"
- g+="[3:v]trim=end_frame=1,setpts=PTS-STARTPTS,crop="+cfg['logoCrop']+",scale=374:254,format=yuva420p,lumakey=threshold=0.78:tolerance=0.36:softness=0.06,lut=y=58:u=150:v=107:a=val*0.76[mark];"
- g+="color=c=0x4296e9:s=1080x1920:r=30:d=0.04,format=yuva420p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='220*clip((Y-1120)/500,0,1)'[blue];[photo][blue]overlay[ph];[ph][mark]overlay=604:1466,setsar=1,settb=1/30,setpts=0[cover];"
+ g+="color=c=0x4296e9:s=1080x1920:r=30:d=0.04,format=yuva420p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='220*clip((Y-1120)/500,0,1)'[blue];[photo][blue]overlay,setsar=1,settb=1/30,setpts=0[cover];"
  g+="[0:v]fps=30,scale=1080:1920,setsar=1,settb=1/30,setpts=N[base];[base][cover]overlay=enable='eq(n,0)':repeatlast=1,settb=1/30,setpts=N,"+vf+"[v];"
  mode=cfg.get('mode')
  if mode in ('direct','brand','none'):
@@ -82,15 +101,14 @@ def render(args,out,vf):
    cmd+=['-i',str(Path(args.srt).with_name('参考封面.jpg'))]
    g+='[main];[2:v]scale=1080:1920:force_original_aspect_ratio=decrease,pad=1080:1920:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=yuv420p'
    if mode=='brand':
-    cmd+=['-ss',str(cfg['logoTime']),'-t','0.4','-i',cfg['logo']]
-    g+='[photo];[3:v]trim=end_frame=1,setpts=PTS-STARTPTS,crop='+cfg['logoCrop']+',scale=374:254,format=yuva420p,lumakey=threshold=0.78:tolerance=0.36:softness=0.06,lut=y=58:u=150:v=107:a=val*0.76[mark];'
-    g+="color=c=0x4296e9:s=1080x1920:r=30:d=0.04,format=yuva420p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='220*clip((Y-1120)/500,0,1)'[blue];[photo][blue]overlay[ph];[ph][mark]overlay=604:1466"
+    g+='[photo];'
+    g+="color=c=0x4296e9:s=1080x1920:r=30:d=0.04,format=yuva420p,geq=lum='lum(X,Y)':cb='cb(X,Y)':cr='cr(X,Y)':a='220*clip((Y-1120)/500,0,1)'[blue];[photo][blue]overlay"
    g+="[poster];[main][poster]overlay=enable='eq(n,0)':repeatlast=1,settb=1/30,setpts=N"
   g+=','+vf+'[v];'
  first=sum(x=='-i' for x in cmd)
  layers=['[1:a]']
  for i,(name,times) in enumerate(cues(args,out)):
-  src=next(s for s in lib['audio'] if Path(s).name==name);cmd+=['-i',src]
+  src=Path(args.srt).with_name(name) if name.startswith('fx') else next(s for s in lib['audio'] if Path(s).name==name);cmd+=['-i',src]
   g+=f'[{first+i}:a]atrim=duration=0.62,asetpts=PTS-STARTPTS,afade=out:st=0.46:d=0.15,volume={sound_cfg["包装音量"]},asplit={len(times)}'+''.join(f'[x{i}{j}]' for j in range(len(times)))+';'
   for j,t in enumerate(times):
    g+=f'[x{i}{j}]adelay={int(1000*t)}:all=1[a{i}{j}];';layers.append(f'[a{i}{j}]')

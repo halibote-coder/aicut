@@ -33,7 +33,7 @@ def export(args,out,ass):
   if read(out/'包装来源.json')['cover'].get('mode')!='none':project.add_segment(j.VideoSegment(str(cover),R(0,33333),volume=0),track('video','首帧封面'))
   run('-i',cover,'-frames:v','1',path/'draft_cover.jpg')
   for name,times in brand.cues(args,out):
-   file=copy(next(p for p in read('学习中心/动态排版.json')['audio'] if Path(p).name==name))
+   file=copy(str(Path(args.srt).with_name(name)) if name.startswith('fx') else next(p for p in read('学习中心/动态排版.json')['audio'] if Path(p).name==name))
    mat=j.AudioMaterial(file);tr=track('audio',name)
    for t in times:
     if t<end/1e6-.62:project.add_segment(j.AudioSegment(mat,R(round(t*1e6),min(mat.duration,620000)),volume=brand.sound_cfg['包装音量']),tr)
@@ -53,11 +53,11 @@ def export(args,out,ass):
   serif='Source Han Serif' in tags
   seg=j.TextSegment(txt.replace(r'\N','\n'),R(a,b-a),font=j.FontType.思源粗宋 if serif else None,style=style,border=j.TextBorder(width=12),clip_settings=j.ClipSettings(transform_x=x/360-1,transform_y=1-y/640))
   if b-a>240000:
-   if serif and len(xy)>2:
+   if len(xy)>2 and xy[0]!=xy[2]:
     for t,z in [(0,float(xy[0])/360-1),(200000,x/360-1)]:seg.add_keyframe(K.position_x,t,z)
-   elif serif:
-    for t,z in [(0,1.34),(min(300000,b-a-1),1.)]:seg.add_keyframe(K.uniform_scale,t,z)
-   else:
+   elif r'\fscx' in tags:
+    for t,z in [(0,int(re.search(r'\\fscx(\d+)',tags)[1])/100),(min(300000,b-a-1),1.)]:seg.add_keyframe(K.uniform_scale,t,z)
+   elif r'\fad(' in tags:
     for t,z in [(0,0.),(125000,1.)]:seg.add_keyframe(K.alpha,t,z)
   n=next((i for i,(_,until) in enumerate(layers) if until<=a),len(layers))
   if n==len(layers):layers.append([track('text','字幕'+str(n+1)),0])
