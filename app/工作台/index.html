@@ -2,7 +2,8 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f4f5f1;color:#172e2d;font:14px/1.6 "Microsoft YaHei",sans-serif}header{border-bottom:1px solid #dfe4dd;background:#fafbf8}nav,main{max-width:1152px;margin:auto;padding:0 34px}nav,.row,.controls{display:flex;align-items:center;justify-content:space-between;gap:12px}nav{height:76px}strong{font-size:23px;letter-spacing:2px}nav label{margin-right:auto;font:600 11px Arial;letter-spacing:3px;color:#73847d}.green{color:#187358;font-size:12px}.green:before{content:'';display:inline-block;background:#2da47b;width:7px;height:7px;border-radius:100%;margin-right:9px;box-shadow:0 0 0 4px #def2e9}button,input,a{font:inherit;color:inherit}button,a{cursor:pointer;text-decoration:none;border:0;background:none;border-radius:10px;transition:.18s}button:hover,a:hover{filter:brightness(.91);transform:translateY(-1px)}button:disabled{cursor:wait;opacity:.55}h1{font-size:33px;letter-spacing:1px;margin:0}h2{font-size:18px;margin:0}small,.hint{color:#74817b;font-size:12px}.intro{margin:35px 0 25px}.intro p{margin:4px 0;color:#667873}.grid{display:grid;grid-template-columns:1.06fr 1fr;gap:22px}section{padding:29px 31px;background:white;border:1px solid #e1e6df;border-radius:20px;box-shadow:0 7px 20px #17332804}.tag{font-size:11px;border:1px solid #dfe5df;padding:3px 10px;border-radius:15px;color:#586d65}.field{display:block;margin:24px 0 10px;font-weight:bold}.pick{background:#f5faf7;border:1px dashed #a2bfb0;border-radius:14px;width:100%;height:112px;display:flex;align-items:center;text-align:left;justify-content:center;gap:17px;color:#165b49}.pick b{font-size:16px;display:block}.pick small{display:block;margin-top:3px}input{border:1px solid #dfe6e0;width:100%;padding:12px 13px;border-radius:9px;outline-color:#4d987a;min-width:0}#path{margin:9px 0 4px;padding:8px 12px;font-size:13px}#meta{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;max-width:415px}.title{position:relative}.title small{position:absolute;right:14px;top:13px}.primary{background:#125942;color:white;font-weight:bold;text-align:center;padding:13px 15px}#go{width:100%;margin:23px 0 9px;letter-spacing:1px;font-size:16px;display:flex;align-items:center;justify-content:center;gap:12px}.right{background:#112725;color:#fff;padding:24px;display:flex;flex-direction:column;min-width:0}.right small{color:#bdd1c7}.stage{flex:1;min-height:306px;position:relative;overflow:hidden;border-radius:12px;margin:17px 0 14px;background:#031817}.stage:before{content:"";position:absolute;inset:-50px;background:var(--back) center/cover;filter:blur(32px) brightness(.55);opacity:.8}video{position:absolute;width:100%;height:100%;object-fit:contain}#state{background:#ffffff12;color:#bef3d7;border:0}.controls a{flex:1;text-align:center;background:#ffffff10;border:1px solid #ffffff32;padding:11px 2px;font-size:13px}.controls a:first-child{background:#c3f1ce;color:#0f4332;font-weight:bold}#caption{margin:0 0 16px;font-weight:bold;font-size:16px}#progress{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:28px;overflow-wrap:anywhere}#progress b{font:44px Georgia;color:#c3f1ce}progress{accent-color:#82d8a3;width:100%;height:6px;margin:16px 0}#history{padding:23px 0 48px}#history button{background:white;padding:15px;text-align:left;width:100%;border:1px solid #e4e9e2;margin-top:8px}#history button.active{border-color:#569e82}#history b{margin-right:auto}#history small{margin-right:10px}.help{background:#e8eee8;color:#45655a;padding:7px 14px;font-size:13px}dialog{border:none;border-radius:18px;max-width:460px;padding:30px;color:#183830}dialog::backdrop{background:#0e221fb3}[hidden]{display:none!important}footer{text-align:center;font-size:11px;color:#76827e}#error{color:#ad502d}svg{flex-shrink:0}@media(max-width:800px){.grid{grid-template-columns:1fr}nav,main{padding:0 15px}.intro{margin-top:20px}section{padding:21px}.stage{min-height:395px}nav label,.intro .tag{display:none}#meta{white-space:normal;overflow-wrap:anywhere}.grid>*{min-width:0}.green{margin-left:auto}}
 .historyRow{display:flex;gap:8px;align-items:stretch}.historyRow>.row{min-width:0;flex:1;flex-wrap:wrap}.historyRow b{overflow-wrap:anywhere}#history button.revisionLink{width:auto;flex-shrink:0;background:#e1f1e8;border-color:#c8e3d5;color:#155d46;font-weight:600;border-radius:12px}#history button.revisionLink:hover{background:#cfe9dc}
-</style>
+main{max-width:1230px}.grid{align-items:start}.right .stage{min-height:475px}.field{margin-top:15px}.pick{height:82px}.modes{display:flex;gap:4px;background:#eef2ef;padding:4px;border-radius:12px}.modes button{flex:1;background:transparent;color:#40594f;padding:9px 4px;border-radius:9px;font:inherit}.modes button[aria-pressed=true]{background:#165a46;color:white}.coverNote{font-size:13px;color:#527165;margin:7px 0}.uploadPane select{width:100%;padding:10px;background:white;border:1px solid #d3dfdb;border-radius:9px;font:inherit}.uploadPane{margin:10px 0}.historyRow{align-items:center;flex-wrap:wrap;background:#fff;margin:8px 0;padding:6px 14px;border-radius:14px}#history .historyRow button{margin:0;border:none;padding:12px 8px}#history button.active{background:#eff7f3}.historyRow a{color:#145c46;padding:8px;text-decoration:none;font-weight:600;font-size:13px}.historyRow a:hover{text-decoration:underline}.historyRow small{white-space:nowrap}#history .historyRow .revisionLink{padding:9px 12px}#revision{max-height:86vh;overflow:auto;width:min(490px,90vw)}.controls{flex-wrap:wrap}#reason{margin:10px 0}#history{margin-top:22px}@media(max-width:820px){#history .historyRow>.row{flex-basis:100%}.right .stage{min-height:360px}}
+.modes button{transition:none}#history .historyRow a:hover{text-decoration:underline}.right #coverBox a{color:#c6f0d5}.right #coverBox summary{color:#ffffff}.right #coverBox img{max-width:100%}section{padding:22px}.pick{height:72px}.primary{margin-top:12px}.field{margin-top:11px}#history{margin-top:20px}</style>
 <main style="padding-top:26px">
 <div class=grid><section><div class=row><h2>新建作品</h2><button class=help onclick="document.querySelector('dialog').showModal()">使用说明</button></div>
 <div hidden id=envPanel style="margin:12px 0;padding:12px;background:#eff6f1;border-radius:12px">
@@ -10,36 +11,56 @@
 <div hidden id=installSteps style="margin:10px 0"><div style="background:#d6e6dd;border-radius:8px;overflow:hidden"><div id=installFill style="height:6px;background:#127055;transition:width .3s"></div></div><small id=installTime aria-live=polite></small></div>
 <button hidden class=primary id=envAction></button>
 <small id=envNote hidden>安装将从 OpenAI 官方网站下载 CLI 并更新当前用户的 PATH。登录在浏览器中完成。</small></div>
-<label class=field>原素材文件夹</label>
-<button class=pick id=pick><svg width="53" height="48" viewBox="0 0 54 48"><path fill="#287359" d="M3 10Q3 6 8 6H21L28 12H45Q49 12 49 17V39H3Z"/><rect x="8" y="15" width="36" height="18" rx="3" fill="#fff"/><path fill="#86ceb0" d="M3 40L8 21Q9 18 13 18H50Q54 18 53 22L48 39Q47 42 43 42H6Z"/><path d="M25 25L33 30 25 35Z" fill="#13533d"/></svg><div><b>选择本机文件夹</b><small>放入口播、产品和品牌视频</small></div></button>
+<label class=field>素材文件夹</label>
+<button class=pick id=pick><svg width="53" height="48" viewBox="0 0 54 48"><path fill="#287359" d="M3 10Q3 6 8 6H21L28 12H45Q49 12 49 17V39H3Z"/><rect x="8" y="15" width="36" height="18" rx="3" fill="#fff"/><path fill="#86ceb0" d="M3 40L8 21Q9 18 13 18H50Q54 18 53 22L48 39Q47 42 43 42H6Z"/><path d="M25 25L33 30 25 35Z" fill="#13533d"/></svg><div><b>选择素材</b><small>口播、产品或品牌视频</small></div></button>
 <input id=path aria-label="素材路径" placeholder="或在这里粘贴文件夹路径"><div class=hint id=meta>建议将主视频命名为「口播.mp4」</div>
-<label class=field for=taskNo>任务编号 <small>选填 · 用于成品目录</small></label>
+<label class=field for=taskNo>任务编号 <small>选填</small></label>
 <input id=taskNo maxlength=32 placeholder="例如 HC-001，留空沿用原命名">
-<label class=field for=title>封面标题</label><div class=title><input id=title maxlength=12 placeholder="例如，新年计划"><small id=num>0 / 12</small></div>
-<div style="margin:14px 0"><label for="ref" class=help style="cursor:pointer">选择参考封面</label> <small id="refHint">选填 · JPG / PNG / WebP</small>
+<div class=field>封面</div><div class=modes id="refModes"><button data-choice=auto>AI 生成</button><button data-choice=upload>上传封面</button><button data-choice=none>不加封面</button></div>
+<div class=uploadPane id="refPane" hidden><select aria-label="上传图片用途" id="refUse"><option value=direct>直接使用成图</option><option value=brand>底图融合标题和品牌标识</option><option value=reference>参考排版，换成本次主讲人</option></select><div style="margin:14px 0"><label for="ref" class=help style="cursor:pointer">选择图片</label> <small id="refHint">JPG / PNG / WebP · 最大 8 MB</small>
 <input hidden type=file id="ref" accept="image/jpeg,image/png,image/webp"><img hidden id="refPreview" style="display:block;max-height:130px;margin-top:8px;border-radius:8px"><button hidden id="refClear" class=help>移除</button>
-<small style="display:block">参考图与口播候选帧会交给 Codex 匹配字体、构图和表情。</small></div><label><input type=checkbox id=remember style="width:auto;height:auto"> 保存为常用参考，下次自动沿用</label>
-<label class=field for=brief>剪辑要求 <small>选填 · 交给 Codex</small></label><textarea id=brief maxlength=500 rows=3 placeholder="例如，保留开场和祝福，讲到产品时插入特写，重点突出交付能力。" style="width:100%;box-sizing:border-box;resize:vertical;padding:12px;border:1px solid #d6e1da;border-radius:12px;font:inherit"></textarea>
-<div id=error role=alert></div><button id=go class=primary>✦　开始制作　 →</button>
-<footer><span class=green>本机渲染</span> · 转写、偏好、要求和素材缩略图会发送给 Codex</footer></section>
+</div><div id=saveDefault><label><input type=checkbox id=remember style="width:auto;height:auto"> 设为常用参考图</label></div></div><p class=coverNote id="refTip"></p><label class=field for=title id=titleLabel>封面标题</label><div class=title><input id=title maxlength=12 placeholder="例如，新年计划"><small id=num>0 / 12</small></div>
+
+<label class=field for=brief>剪辑要求 <small>选填</small></label><textarea id=brief maxlength=500 rows=3 placeholder="例如，保留开场和祝福，讲到产品时插入特写，重点突出交付能力。" style="width:100%;box-sizing:border-box;resize:vertical;padding:12px;border:1px solid #d6e1da;border-radius:12px;font:inherit"></textarea>
+<div id=error role=alert></div><button id=go class=primary>开始制作</button>
+<footer><span class=green>本机渲染</span> · 转写、偏好、要求及候选图交给 Codex</footer></section>
 <section class=right><div class=row><h2>成片预览</h2><span class=tag id=state>示例成片</span></div>
 <div class=stage><video controls playsinline preload=metadata></video><div id=progress hidden><b id=pct></b><progress max=100></progress><span id=step></span></div></div>
 <details hidden id=coverBox style="padding:10px 0"><summary style="cursor:pointer">查看封面　·　竖屏 JPG</summary><img id=poster alt="成片封面" style="display:block;width:220px;margin:12px auto;border-radius:10px"><a id=saveCover download>下载高清封面 JPG</a></details><button id=revise class=help hidden style="margin:12px 0">二次修改　↗</button><div id=caption></div><div class=controls><a id=mp4 download>↓　下载成片 MP4</a><a id=zip download>↓　剪映草稿 ZIP</a></div></section></div>
-<p id=reason style="line-height:1.8;color:#255242"></p><details id=trace style="margin:20px 0;padding:18px;background:white;border-radius:16px"><summary style="cursor:pointer"><b>Codex 剪辑记录</b>　<span id=traceState>选择任务查看</span></summary><pre id=traceBody style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;font:inherit"></pre></details>
-<div id=history><div class=row><h2>最近作品</h2><small>保存在这台电脑上</small></div><div id=list></div></div></main>
-<dialog><div class=row><h2>使用说明 · v__VERSION__</h2><button class=help onclick="this.closest('dialog').close()">关闭</button></div><p>① 请在安装工作台的电脑上登录 Codex。每次只选一个项目目录，主视频名包含「口播」优先，否则使用体积最大的视频。最多取前 32 条辅助视频做画面索引。</p><p>② 确认主视频，填写 1 至 12 字标题。每单自动加载 EDITING.md 和本地客户偏好，使用当前登录账号额度，标题、语音转写和素材缩略图会交给 Codex 处理。制作时请勿关机。关闭页面五分钟后，空闲服务将自动退出。</p><p>③ 完成后请先检查字幕和选镜。下载 ZIP 后解压，运行工程内的「导入草稿.ps1」，填入剪映设置里的草稿目录。下载地址仅限本机。</p></dialog>
+<div id=history><div class=row><h2>最近作品</h2><small>保存在这台电脑上</small></div><div id=list></div></div><details id=trace style="margin:20px 0;padding:18px;background:white;border-radius:16px"><summary style="cursor:pointer"><b>Codex 剪辑记录</b>　<span id=traceState>选择任务查看</span></summary><p id=reason></p><pre id=traceBody style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;font:inherit"></pre></details>
+</main>
+<dialog><div class=row><h2>使用说明 · v__VERSION__</h2><button class=help onclick="this.closest('dialog').close()">关闭</button></div><p>① 请在安装工作台的电脑上登录 Codex。每次只选一个项目目录，主视频名包含「口播」优先，否则使用体积最大的视频。最多取前 32 条辅助视频做画面索引。</p><p>② 确认主视频，选择封面方式，按提示填写标题。每次制作使用当前 Codex 账号额度。制作时请勿关机。</p><p>③ 完成后请先检查字幕和选镜。下载 ZIP 后解压，运行工程内的「导入草稿.ps1」，填入剪映设置里的草稿目录。下载地址仅限本机。</p></dialog>
 <dialog id=revision><div class=row><h2>二次修改</h2><button class=help onclick="this.closest('dialog').close()">取消</button></div>
- <p id=sourceLabel></p><label>任务编号（选填）<input id=revisionNo maxlength=32></label><label>封面标题<input id=newTitle maxlength=12></label>
- <button class=help id=relink>关联原素材文件夹</button><p id=sourcePath></p>
- <div style="margin:14px 0"><label for="altRef" class=help style="cursor:pointer">选择参考封面</label> <small id="altRefHint">选填 · JPG / PNG / WebP</small>
+ <p id=sourceLabel></p><label>任务编号（选填）<input id=revisionNo maxlength=32></label><div class=field>封面</div><div class=modes id="altRefModes"><button data-choice=auto>AI 生成</button><button data-choice=upload>上传封面</button><button data-choice=none>不加封面</button></div>
+<div class=uploadPane id="altRefPane" hidden><select aria-label="上传图片用途" id="altRefUse"><option value=direct>直接使用成图</option><option value=brand>底图融合标题和品牌标识</option><option value=reference>参考排版，换成本次主讲人</option></select><div style="margin:14px 0"><label for="altRef" class=help style="cursor:pointer">选择图片</label> <small id="altRefHint">JPG / PNG / WebP · 最大 8 MB</small>
 <input hidden type=file id="altRef" accept="image/jpeg,image/png,image/webp"><img hidden id="altRefPreview" style="display:block;max-height:130px;margin-top:8px;border-radius:8px"><button hidden id="altRefClear" class=help>移除</button>
-<small style="display:block">参考图与口播候选帧会交给 Codex 匹配字体、构图和表情。</small></div><label>修改要求<textarea id=changes maxlength=500 rows=5 style="width:100%;font:inherit;padding:10px;box-sizing:border-box;border-radius:10px" placeholder="例如，口播讲到交付能力时放大到 115%，然后缓慢拉远。"></textarea></label>
- <p>保留原版。新版将重新调用 Codex，生成成片、封面和剪映草稿。</p><p id=revisionError role=alert style="color:#a43d21"></p><button class=primary id=submitRevision>生成新版本</button></dialog>
+</div></div><p class=coverNote id="altRefTip"></p><label><span id=newTitleLabel>封面标题</span><input id=newTitle maxlength=12></label>
+ <button class=help id=relink>关联素材文件夹</button><p id=sourcePath></p>
+ <label>修改要求<textarea id=changes maxlength=500 rows=5 style="width:100%;font:inherit;padding:10px;box-sizing:border-box;border-radius:10px" placeholder="例如，口播讲到交付能力时放大到 115%，然后缓慢拉远。"></textarea></label>
+ <p>保留原版，另存新版本。</p><p id=revisionError role=alert style="color:#a43d21"></p><button class=primary id=submitRevision>生成新版本</button></dialog>
 <script>
 const $=s=>document.querySelector(s),post=async(k,x={})=>{let r=await fetch('/'+k,{method:'POST',headers:{'X-Studio':'__TOKEN__'},body:JSON.stringify(x)}),d=await r.json();if(!r.ok)throw Error(d.error);return d}
+const modes={ref:'auto',altRef:'auto'}
+const hints={auto:'从口播中选取人物画面，搭配标题和品牌标识。',none:'直接从口播开始，不生成封面文件。',direct:'保留原图，不叠字。建议上传 9∶16 竖图，其他比例补黑边。',brand:'请上传无字底图，叠加标题、蓝色渐变和品牌标识。',reference:'参考用字和构图，从本次口播中挑选相近姿态。参考图会发送给 Codex。'}
+const uploaded=m=>['direct','brand','reference'].includes(m)
+const needsTitle=m=>m!=='none'&&m!=='direct'
+function choose(k,m){
+ modes[k]=m;const upload=uploaded(m)
+ $('#'+k+'Pane').hidden=!upload
+ if(upload)$('#'+k+'Use').value=m
+ $('#'+k+'Modes').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.choice===(upload?'upload':m))))
+ $('#'+k+'Tip').textContent=hints[m]
+ if(k==='ref')$('#saveDefault').hidden=m!=='reference'
+ $(k==='ref'?'#titleLabel':'#newTitleLabel').textContent=needsTitle(m)?'封面标题':'作品名称（选填）'
+}
+for(const k of Object.keys(modes)){
+ choose(k,'auto')
+ $('#'+k+'Modes').onclick=e=>{const c=e.target.dataset.choice;if(c)choose(k,c==='upload'?$('#'+k+'Use').value:c)}
+ $('#'+k+'Use').onchange=e=>choose(k,e.target.value)
+}
 function resetRef(k,inherit=false){
  const input=$('#'+k);input.value='';input.dataset.inherit=inherit?'inherit':''
- $('#'+k+'Hint').textContent=inherit?'沿用上一版，可更换':'选填 · 最大 8 MB'
+ $('#'+k+'Hint').textContent=inherit?'沿用上一版，可更换':'最大 8 MB'
  $('#'+k+'Clear').hidden=!inherit
  const img=$('#'+k+'Preview');if(img.src)URL.revokeObjectURL(img.src);img.hidden=true
 }
@@ -52,11 +73,12 @@ for(const k of ['ref','altRef']){
 }
 post('default-cover').then(r=>{
  if(r.exists&&!$('#ref').files.length){
-  $('#ref').dataset.inherit='default';$('#refHint').textContent='沿用常用参考，每次重新匹配';$('#refClear').hidden=false
+  choose('ref','reference');$('#ref').dataset.inherit='default';$('#refHint').textContent='沿用常用参考，每次重新匹配';$('#refClear').hidden=false
  }
 }).catch(()=>{})
 async function reference(k){
- const input=$('#'+k),f=input.files[0];if(!f)return input.dataset.inherit||''
+ if(!uploaded(modes[k]))return ''
+ const input=$('#'+k),f=input.files[0];if(!f&&!input.dataset.inherit)throw Error('请上传封面图片');if(!f)return input.dataset.inherit
  if(f.size>8388608)throw Error('参考封面不能超过 8 MB')
  return new Promise((ok,fail)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=()=>fail(Error('无法读取封面'));r.readAsDataURL(f)})
 }
@@ -101,7 +123,7 @@ $('#envCheck').onclick=()=>checkEnv()
 let selected='',last='',cache='',busy=false
 async function inspect(mode){$('#error').textContent='';try{let d=await post(mode,{dir:$('#path').value});if(!d.dir)return;$('#path').value=d.dir;$('#meta').textContent=d.count+' 条视频　·　主视频 '+d.main;cache=d.dir}catch(e){$('#error').textContent=e.message}}
 $('#pick').onclick=()=>inspect('pick');$('#path').onchange=()=>inspect('inspect');$('#title').oninput=e=>$('#num').textContent=e.target.value.length+' / 12'
-$('#go').onclick=async()=>{let dir=$('#path').value.trim(),title=$('#title').value.trim();if(!dir||!title){$('#error').textContent='请选择素材并填写封面标题';return}$('#go').disabled=true;try{if(cache!==dir){await inspect('inspect');if(cache!==$('#path').value)return}let r=await post('start',{dir,title,taskNo:$('#taskNo').value.trim(),reference:await reference('ref'),remember:$('#remember').checked,brief:$('#brief').value});if($('#remember').checked&&$('#ref').files.length)$('#ref').dataset.inherit='default';selected=r.id;await refresh()}catch(e){$('#error').textContent=e.message}finally{$('#go').disabled=busy||!envReady}}
+$('#go').onclick=async()=>{let dir=$('#path').value.trim(),title=$('#title').value.trim();if(!dir||(!title&&needsTitle(modes.ref))){$('#error').textContent=!dir?'请选择素材文件夹':'请填写封面标题';return}$('#go').disabled=true;try{if(cache!==dir){await inspect('inspect');if(cache!==$('#path').value)return}let r=await post('start',{dir,title,mode:modes.ref,taskNo:$('#taskNo').value.trim(),reference:await reference('ref'),remember:$('#remember').checked,brief:$('#brief').value});if($('#remember').checked&&$('#ref').files.length)$('#ref').dataset.inherit='default';selected=r.id;await refresh()}catch(e){$('#error').textContent=e.message}finally{$('#go').disabled=busy||!envReady}}
 async function trace(id){
  const r=await post('trace',{id});if(id!==selected)return
  $('#traceState').textContent=r.done?'已收到回复':r.thread?'会话已启动':r.reply?'已保存回复':r.prompt?'正在连接':'暂无调用记录'
@@ -115,21 +137,27 @@ $('#submitRevision').onclick=async()=>{
  const btn=$('#submitRevision');btn.disabled=true
  try{
  const brief=$('#changes').value.trim(),title=$('#newTitle').value.trim()
- if(!title||(!brief&&!$('#altRef').files.length))throw Error('请填写修改要求或选择新参考图')
- if(!folder&&!source.linked)throw Error('旧作品未保存素材路径，请先关联原素材文件夹')
- const r=await post('revise',{id:source.id,taskNo:$('#revisionNo').value.trim(),dir:folder,title,brief:brief||'仅修改封面，保持原剪辑方案',reference:await reference('altRef')})
+ if(!brief&&title===source.title&&modes.altRef===source.mode&&!$('#altRef').files.length&&$('#revisionNo').value.trim()===(source.taskNo||'')&&!folder)throw Error('请填写修改要求，或调整标题、封面或素材')
+ if(!title&&needsTitle(modes.altRef))throw Error('请填写封面标题')
+ if(!folder&&!source.linked)throw Error('旧作品未保存素材路径，请先关联素材文件夹')
+ const r=await post('revise',{id:source.id,mode:modes.altRef,taskNo:$('#revisionNo').value.trim(),dir:folder,title,brief:brief||'仅修改封面，保持原剪辑方案',reference:await reference('altRef')})
  selected=r.id;$('#revision').close();await refresh()
  }catch(e){$('#revisionError').textContent=e.message}finally{btn.disabled=false}
 }
 function displayTitle(j){return (j.taskNo?'['+j.taskNo+'] ':'')+j.title+' · V'+j.version}
-async function refresh(){let rows=await(await fetch('/jobs')).json();busy=rows.some(x=>x.pct>=0&&x.pct<100);$('#go').disabled=busy||!envReady;$('#go').textContent=busy?'正在制作中…':'✦　开始制作　 →'
-if(!rows.length){$('video').hidden=$('.controls').hidden=true;$('#progress').hidden=false;$('#pct').textContent='';$('progress').hidden=true;$('#step').textContent='选择素材并开始制作，完成后在这里预览和下载。';$('#state').textContent='等待制作';return} $('progress').hidden=false;let j=rows.find(x=>x.id===selected)||rows[0];selected=j.id;let mark=JSON.stringify([selected,rows]);if(mark===last){if(j.pct===32)trace(selected).catch(()=>{});return}last=mark;$('#reason').textContent='';$('#traceBody').textContent='';trace(selected).catch(()=>$('#traceState').textContent='暂时无法读取');$('#caption').textContent=j.title;$('#state').textContent=j.pct<0?'未完成':j.pct===100?j.msg:'制作中'
+async function refresh(){let rows=await(await fetch('/jobs')).json();busy=rows.some(x=>x.pct>=0&&x.pct<100);$('#go').disabled=busy||!envReady;$('#go').textContent=busy?'正在制作中…':'开始制作'
+if(!rows.length){$('video').hidden=$('.controls').hidden=true;$('#progress').hidden=false;$('#pct').textContent='';$('progress').hidden=true;$('#step').textContent='成片将在这里显示';$('#state').textContent='等待制作';return} $('progress').hidden=false;let j=rows.find(x=>x.id===selected)||rows[0];selected=j.id;let mark=JSON.stringify([selected,rows]);if(mark===last){if(j.pct===32)trace(selected).catch(()=>{});return}last=mark;$('#reason').textContent='';$('#traceBody').textContent='';trace(selected).catch(()=>$('#traceState').textContent='暂时无法读取');$('#caption').textContent=j.title;$('#state').textContent=j.pct<0?'未完成':j.pct===100?j.msg:'制作中'
 $('#revise').hidden=!j.ready||j.id==='sample';$('#revise').disabled=busy||!envReady
 $('#caption').textContent=displayTitle(j)
-$('#revise').onclick=()=>openRevision(j);function openRevision(j){source=j;folder='';$('#revisionNo').value=j.taskNo||'';resetRef('altRef',j.reference);$('#newTitle').value=j.title;$('#changes').value='';$('#revisionError').textContent='';$('#sourceLabel').textContent='基于 '+displayTitle(j);$('#sourcePath').textContent=j.linked?'将自动复用原素材，换位置可重新关联。':'请首次关联原素材文件夹。';$('#revision').showModal()}
-let v=$('video');$('#coverBox').hidden=!j.cover;v.removeAttribute('poster');if(j.cover){v.poster='/'+j.id+'/cover';$('#poster').src=v.poster;$('#saveCover').href=v.poster+'?download'}v.hidden=$('.controls').hidden=!j.ready;$('#progress').hidden=j.ready;v.pause();v.removeAttribute('src');v.load()
+$('#revise').onclick=()=>openRevision(j);function openRevision(j){source=j;folder='';$('#revisionNo').value=j.taskNo||'';resetRef('altRef',j.reference);choose('altRef',j.mode||'auto');$('#newTitle').value=j.title;$('#changes').value='';$('#revisionError').textContent='';$('#sourceLabel').textContent='基于 '+displayTitle(j);$('#sourcePath').textContent=j.linked?'将自动复用原素材，换位置可重新关联。':'请首次关联素材文件夹。';$('#revision').showModal()}
+let v=$('video');if(v.dataset.playing!==j.id||!j.ready){v.dataset.playing=j.ready?j.id:'';$('#coverBox').hidden=!j.cover;v.removeAttribute('poster');if(j.cover){v.poster='/'+j.id+'/cover';$('#poster').src=v.poster;$('#saveCover').href=v.poster+'?download'}v.hidden=$('.controls').hidden=!j.ready;$('#progress').hidden=j.ready;v.pause();v.removeAttribute('src');v.load()
 if(j.ready){v.src='/'+j.id+'/video';$('#mp4').href=v.src+'?download';$('#zip').href='/'+j.id+'/draft?download'}else{$('#pct').textContent=j.pct<0?'':j.pct+'%';$('progress').value=Math.max(0,j.pct);$('#step').textContent=j.pct===100?'输出文件已移走':j.msg}
-$('#list').replaceChildren();for(let x of rows){let b=document.createElement('button');b.className='row '+(x.id===selected?'active':'');for(let t of [displayTitle(x),x.id==='sample'?'预览样例':x.id.slice(4,6)+'/'+x.id.slice(6,8)+' '+x.id.slice(8,10)+':'+x.id.slice(10,12),x.pct<0?'未完成':x.pct===100?'查看作品 →':x.pct+'%']){let n=document.createElement(b.children.length?'small':'b');n.textContent=t;b.append(n)}b.onclick=()=>{selected=x.id;refresh()};const row=document.createElement('div');row.className='historyRow';row.append(b)
+}
+$('#list').replaceChildren();for(let x of rows){let b=document.createElement('button');b.className='row '+(x.id===selected?'active':'');for(let t of [displayTitle(x),x.id==='sample'?'预览样例':x.id.slice(4,6)+'/'+x.id.slice(6,8)+' '+x.id.slice(8,10)+':'+x.id.slice(10,12),x.pct<0?'未完成':x.pct===100?(x.ready?'预览':'文件不全'):x.pct+'%']){let n=document.createElement(b.children.length?'small':'b');n.textContent=t;b.append(n)}b.onclick=()=>{selected=x.id;refresh()};const row=document.createElement('div');row.className='historyRow';row.append(b)
+for(const [kind,text,yes] of [['video','下载成片',x.hasVideo],['draft','下载剪映草稿',x.hasDraft]]){
+ if(!yes)continue
+ const a=document.createElement('a');a.href='/'+x.id+'/'+kind+'?download';a.download='';a.textContent=text;a.setAttribute('aria-label',text+' '+displayTitle(x));row.append(a)
+}
 if(x.ready&&x.id!=='sample'){const edit=document.createElement('button');edit.textContent='二次修改';edit.className='revisionLink';edit.disabled=busy||!envReady;edit.setAttribute('aria-label','二次修改 '+x.title+' V'+x.version);edit.onclick=()=>openRevision(x);row.append(edit)}
 $('#list').append(row)}}
 $('#trace').ontoggle=()=>{if($('#trace').open&&selected)trace(selected)}

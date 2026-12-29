@@ -153,7 +153,7 @@ class H(BaseHTTPRequestHandler):
   if u.path=='/':return self.send((W/'index.html').read_bytes().replace(b'__TOKEN__',token.encode()),200,'text/html')
   if u.path=='/jobs':
    with lock:items=list(jobs.values())[::-1]
-   return self.send([{**{k:j[k] for k in ['id','title','pct','msg']},'taskNo':j.get('taskNo',''),'version':j.get('version',1),'parent':j.get('parent',''),'reference':(tasks/j['id']/'参考封面.jpg').is_file(),'linked':bool(j.get('folder') and Path(j['folder']).is_dir()),'cover':(tasks/j['id']/'封面.jpg').is_file(),'ready':all(Path(j.get(k,'')).is_file() for k in ['video','draft'])} for j in items])
+   return self.send([{**{k:j[k] for k in ['id','title','pct','msg']},'mode':j.get('mode','reference' if (tasks/j['id']/'参考封面.jpg').exists() else 'auto'),'hasVideo':Path(j.get('video','')).is_file(),'hasDraft':Path(j.get('draft','')).is_file(),'taskNo':j.get('taskNo',''),'version':j.get('version',1),'parent':j.get('parent',''),'reference':(tasks/j['id']/'参考封面.jpg').is_file(),'linked':bool(j.get('folder') and Path(j['folder']).is_dir()),'cover':(tasks/j['id']/'封面.jpg').is_file(),'ready':all(Path(j.get(k,'')).is_file() for k in ['video','draft'])} for j in items])
   try:
    _,key,kind=u.path.split('/')
    if key not in jobs or kind not in ('video','draft','cover'):raise KeyError()
@@ -216,11 +216,14 @@ class H(BaseHTTPRequestHandler):
    if not folder.is_dir() or folder==Path(folder.anchor) or folder in (ROOT,*ROOT.parents) or folder.is_relative_to(tasks):raise ValueError('请选独立的素材子目录')
    fs=files(folder);main=mainclip(fs)
    if self.path in ['/pick','/inspect']:return self.send(dict(dir=str(folder),main=main.name,count=len(fs)))
+   mode=data.get('mode','reference' if data.get('reference') else 'auto')
+   if mode not in ('auto','none','direct','brand','reference'):raise ValueError('请选择封面方式')
    title=data['title'].strip()
+   if not title and mode in ('direct','none'):title=(parent or {}).get('title') or folder.name[:12]
    number=str(data.get('taskNo',(parent or {}).get('taskNo',''))).strip()
    if number and not re.fullmatch(r'[\w-]{1,32}',number):raise ValueError('任务编号限 32 位，可用中文、字母、数字、短横线和下划线')
    if self.path not in ('/start','/revise') or not 1<=len(title)<=12 or re.search(r'[{}\\\r\n]',title):raise ValueError('请填写 1 至 12 字标题')
-   ref=data.get('reference','')
+   ref=data.get('reference','') if mode in ('direct','brand','reference') else ''
    content=None
    if ref=='default':
     src=W/'常用参考.jpg'
@@ -234,11 +237,13 @@ class H(BaseHTTPRequestHandler):
     from PIL import Image,ImageOps
     try:
      raw=base64.b64decode(ref,validate=True)
+     if len(raw)>8388608:raise ValueError()
      with Image.open(io.BytesIO(raw)) as im:
       if im.format not in ('JPEG','PNG','WEBP') or im.width*im.height>32000000:raise ValueError()
-      im=ImageOps.exif_transpose(im).convert('RGB');im.thumbnail((1440,1920))
+      im=ImageOps.exif_transpose(im).convert('RGB');im.thumbnail((3840,3840))
       buf=io.BytesIO();im.save(buf,'JPEG',quality=95);content=buf.getvalue()
     except Exception:raise ValueError('请使用有效的 JPG、PNG 或 WebP 封面，最大 8 MB')
+   if mode in ('direct','brand','reference') and not content:raise ValueError('请先上传封面图片')
    env=environment('check')
    if env['state']!='ready':raise ValueError(env['msg'])
    with lock:
@@ -246,11 +251,11 @@ class H(BaseHTTPRequestHandler):
     key=time.strftime('%Y%m%d%H%M%S')+secrets.token_hex(2)
     family=parent.get('family',pid) if parent else key
     version=1+max((x.get('version',1) for x in jobs.values() if x.get('family',x['id'])==family),default=0)
-    j=dict(id=key,title=title,taskNo=number,pct=1,msg='准备素材',folder=str(folder),family=family,version=version,parent=pid if parent else '')
+    j=dict(id=key,mode=mode,title=title,taskNo=number,pct=1,msg='准备素材',folder=str(folder),family=family,version=version,parent=pid if parent else '')
     (tasks/key).mkdir()
     if content:
      (tasks/key/'参考封面.jpg').write_bytes(content)
-     if data.get('remember') is True:(W/'常用参考.jpg').write_bytes(content)
+     if mode=='reference' and data.get('remember') is True:(W/'常用参考.jpg').write_bytes(content)
     if parent and not parent.get('folder'):
      parent['folder']=str(folder);save(parent)
     (tasks/key/'要求.txt').write_text(str(data.get('brief',''))[:500],encoding='utf8');save(j);jobs[key]=j

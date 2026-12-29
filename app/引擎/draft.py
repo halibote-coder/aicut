@@ -30,7 +30,7 @@ def export(args,out,ass):
   brand.render(args,out,f"scale=1080:1920,ass={out.as_posix()}/titles.ass:fontsdir=字体库,format=yuv420p")
   cover=assets/'封面.mp4'
   run('-i',out/'__BRAND__动态版.mp4','-an','-frames:v','1','-c:v','libx264','-crf','12',cover)
-  project.add_segment(j.VideoSegment(str(cover),R(0,33333),volume=0),track('video','首帧封面'))
+  if read(out/'包装来源.json')['cover'].get('mode')!='none':project.add_segment(j.VideoSegment(str(cover),R(0,33333),volume=0),track('video','首帧封面'))
   run('-i',cover,'-frames:v','1',path/'draft_cover.jpg')
   for name,times in brand.cues(args,out):
    file=copy(next(p for p in read('学习中心/动态排版.json')['audio'] if Path(p).name==name))
