@@ -1,0 +1,23 @@
+name: Assemble verified Windows installer
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify installer before attaching to v1.0.20
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="repos/$GITHUB_REPOSITORY"
+          name=Yingzhi-Setup-1.0.20-x64.exe
+          gh api "$repo/releases/502771556" > source.json
+          jq -e '.draft and .tag_name=="stage-120-f5604e9a" and (.assets|length)==22' source.json
+          for i in $(seq -w 0 21); do
+            id=$(jq -er --arg n "part$i" '.assets[]|select(.name==$n)|.id' source.json)
+            gh api -H 'Accept: application/octet-stream' "$repo/releases/assets/$id" >> "$name"
+          done
+          echo "f5604e9a58524229f5a07c8d88979619ad21ce4ff768fe3e14104f229714842f  $name" | sha256sum -c
+          gh release upload v1.0.20 "$name" --repo "$GITHUB_REPOSITORY"
