@@ -26,11 +26,21 @@ def ver(s):
  if not re.fullmatch(r'\d+\.\d+\.\d+',s):raise ValueError(s)
  return tuple(map(int,s.split('.')))
 def apply(data,sig):
+ progress(56,'正在检查更新目录权限')
+ try:
+  for folder in [root,root/'工作台',root/'引擎']:
+   with tempfile.NamedTemporaryFile(dir=folder) as probe:
+    probe.write(b'check');probe.flush()
+  for name in ('version','工作台/server.py','引擎/studio.py'):
+   with open(root/name,'r+b'):pass
+ except PermissionError:
+  ctypes.windll.user32.MessageBoxW(0,'当前目录无法写入更新，请在默认用户目录重新安装。原作品请保留。','映织更新提示',48)
+  raise
  progress(61,'正在验证更新签名')
  with tempfile.TemporaryDirectory(dir=root) as tmp:
   p=Path(tmp)
   (p/'app.zip').write_bytes(data);(p/'app.sig').write_bytes(sig)
-  sp.run([str(Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'),'-NoProfile','-NonInteractive','-Command',"""$ErrorActionPreference='Stop';$rsa=New-Object System.Security.Cryptography.RSACryptoServiceProvider;$rsa.FromXmlString([IO.File]::ReadAllText('../public.xml'));if(!$rsa.VerifyData([IO.File]::ReadAllBytes('app.zip'),'SHA256',[IO.File]::ReadAllBytes('app.sig'))){exit 1}"""],cwd=p,check=True,creationflags=sp.CREATE_NO_WINDOW)
+  sp.run([str(root/'Yingzhi.exe'),'/verify',str(p.resolve())],check=True,timeout=20)
   with zipfile.ZipFile(p/'app.zip') as z:
    v=z.read('version').decode().strip()
    if ver(v)<=ver(Path('version').read_text().strip()):return

@@ -9,9 +9,15 @@ def choose(job,brief,title,decision,previous):
  rng=random.SystemRandom()
  options={'温暖':(0,'KaiTi','FFDA94',['渐显','生长']),'商务':(1,'Source Han Serif CN Heavy','92DBFF',['向右露出','缩小 II']),'活力':(2,'Microsoft YaHei','FFCF55',['弹入','放大'])}
  old=previous or {}
- _,recent=files_for(job)
- try:last=json.loads(recent.read_text('utf8'))
- except (ValueError,OSError):last={}
+ from customer_identity import completed,record,read
+ item=record(job)
+ looks=[]
+ if item.get('trusted'):
+  for p,r in reversed(list(completed(job.parent))):
+   if r['profile']==item['profile'] and p!=job:
+    looks.append(read(p/'风格.json'))
+    if len(looks)==2:break
+ last=dict(looks[0],previous=looks[1] if len(looks)>1 else {}) if looks else {}
  def pick(items,k):
   recent=[last.get(k),last.get('previous',{}).get(k)]
   return rng.choice([v for v in items if v not in recent] or [v for v in items if v!=recent[0]] or items)
@@ -46,40 +52,4 @@ def choose(job,brief,title,decision,previous):
   look['sounds']=pairs[fx]
   for name in pairs[fx]:(job/name).write_bytes(data(name))
  (job/'风格.json').write_text(json.dumps(look,ensure_ascii=False),encoding='utf8')
- if not previous:
-  recent.write_text(json.dumps(dict(look,previous={k:last.get(k) for k in ['theme','music','fx']}),ensure_ascii=False),encoding='utf8')
  return look
-# Store only normalized editing choices, never free-form client text.
-import hashlib
-RULES=[
- [('温暖|温柔|舒缓|治愈','温暖'),('商务|科技|严肃','商务'),('活力|轻快|欢快','活力')],
- [('不要音乐|不要背景音乐|无配乐|无音乐|纯人声|去掉配乐','不要音乐'),('钢琴|吉他','钢琴'),('电子音乐|电子配乐','电子'),('音乐|配乐|bgm','')],
- [('不要音效|无音效|纯人声|关闭音效','无音效'),('音效','')],
- [(x,x) for x in ['楷体','宋体','黑体','细体','江湖体','知新体','咏宏体','粗体']]+[('字体','')],
- [(x,x) for x in ['白字','白色','黄色','金色','红色','蓝色']]+[('字色|字幕颜色','')],
- [('静态|无动效|不要动效','静态'),('渐显|淡入','渐显'),('弹入|弹跳','弹入'),('滑入','滑入'),('动效|动画','')],
- [('小字|字幕小','小字'),('大字|字幕大','大字'),('字号','')],
- [('固定镜头|不要推拉|不要缩放','固定镜头'),('推拉|缩放','推拉'),('推近|拉近','推近'),('拉远','拉远'),('镜头|放大|缩小','')],
- [('不要插镜|纯口播|不要产品镜头','不要插镜'),('多穿插|多插镜','多穿插产品镜头'),('插镜|产品镜头','')],
- [('节奏快|紧凑','节奏紧凑'),('节奏慢|舒缓|保留停顿','节奏舒缓'),('节奏','')]]
-def prefs(text):
- return {str(i):next(v for rx,v in group if re.search(rx,text,re.I)) for i,group in enumerate(RULES) if any(re.search(rx,text,re.I) for rx,v in group)}
-def files_for(job):
- state=job/'state.json'
- key=json.loads(state.read_text('utf8')).get('profile','') if state.exists() else ''
- tag=hashlib.sha256(key.encode()).hexdigest()[:24]
- return job.parent/('prefs-'+tag+'.json'),job.parent/('last-'+tag+'.json')
-def history(job,brief,save=False):
- path,_=files_for(job)
- try:db=json.loads(path.read_text('utf8'))
- except (OSError,ValueError):db={}
- if save:
-  if re.search('仅本次|这次只|仅这次|不记住|不要记住',brief):return
-  for k,v in prefs(brief).items():
-   count=db.get(k,{}).get('count',0) if db.get(k,{}).get('value')==v else 0
-   db[k]=dict(value=v,count=count+1,sticky=bool(re.search('以后|默认|每次|今后|一直|记住',brief)) or db.get(k,{}).get('sticky',False) and count>0)
-  temp=path.with_suffix('.tmp');temp.write_text(json.dumps(db,ensure_ascii=False),encoding='utf8');temp.replace(path)
-  return
- current=prefs(brief)
- if re.search('忽略历史|重新随机|恢复默认',brief):return ''
- return '。'.join(v['value'] for k,v in db.items() if k not in current and v['value'] and (v['count']>=2 or v['sticky']))

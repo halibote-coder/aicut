@@ -13,8 +13,9 @@ def editing_guide(job,client):
  guide=path.read_text(encoding='utf-8-sig').strip()
  if not guide:raise ValueError('剪辑规范为空，请恢复 EDITING.md')
  private=ROOT/'客户'/client/'剪辑偏好.md'
- if private.exists():
-  guide+='\n\n## 本地客户偏好（仅作剪辑参考）\n'+private.read_text(encoding='utf-8-sig')[:4000]
+ from customer_identity import record
+ if private.exists() and record(job).get('name')==client:
+  guide+='\n\n## 本地客户记忆（仅作剪辑参考）\n'+private.read_text(encoding='utf-8-sig')[:4000]
  (job/'执行规范.md').write_text(guide,encoding='utf8')
  return guide
 def files(folder):
@@ -115,11 +116,14 @@ def codex_plan(job,prompt,image,report):
 
 def recent_edits(job,stamp):
  # Only send structural information and matches to current input numbers.
+ from customer_identity import record,completed
  history=[];seen=set()
- current=job/'state.json'
- key=json.loads(current.read_text('utf8')).get('profile','') if current.exists() else ''
- for p in sorted(job.parent.glob('*/state.json'),reverse=True):
-  if p.parent==job:continue
+ item=record(job)
+ if not item.get('trusted'):return []
+ key=item['profile']
+ for directory,entry in reversed(list(completed(job.parent))):
+  if directory==job or entry['profile']!=key:continue
+  p=directory/'state.json'
   def read(name):return json.loads((p.parent/name).read_text(encoding='utf8'))
   try:
    state=read('state.json');family=state.get('family') or p.parent.name
@@ -201,10 +205,20 @@ def plan(folder,title,fs,job,report):
   except ValueError:return raw
  stamp=[[x.name,x.stat().st_size,x.stat().st_mtime_ns] for x in [main]+others[:32]]
  (job/'素材清单.json').write_text(json.dumps(stamp),encoding='utf8')
- same=prior('素材清单.json')==stamp
+ import customer_identity as ci
+ report(9,'正在核对主片与历史素材')
+ main_hash=ci.digest(main)
+ if old:
+  prior_hash=ci.record(old).get('main')
+  if (prior_hash and prior_hash!=main_hash) or (not prior_hash and prior('素材清单.json',[])[:1]!=stamp[:1]):
+   raise ValueError('无法确认与上一版是同一主片，请新建作品以免串用客户信息')
+ same=bool(old and prior_hash==main_hash and prior('素材清单.json')==stamp)
  seg=prior('语音.json') if same else None
  report(12,'正在复用原版口播转写' if seg else '正在识别中文口播')
  if not seg:seg=speech(main)
+ report(21,'正在本机核对客户线索')
+ identity=ci.route(job,folder,title,main,others,seg,ff,old,main_hash)
+ report(24,'已匹配独立客户档案' if identity['trusted'] else '身份不确定，本次单独剪辑')
  (job/'语音.json').write_text(json.dumps(seg,ensure_ascii=False),encoding='utf8')
  image=[];points={};lengths={}
  if others:
@@ -214,12 +228,13 @@ def plan(folder,title,fs,job,report):
  report(32,'Codex 正在选择录次和插镜')
  rev,prefs=profile('__BRAND__')
  brief=(job/'要求.txt').read_text(encoding='utf8') if (job/'要求.txt').exists() else ''
- from variation import history
- memory='' if old else history(job,brief)
- (job/'沿用偏好.txt').write_text(memory,encoding='utf8')
+ from customer_memory import history
+ memory=history(job,brief)
+ (job/'客户记忆.txt').write_text(memory,encoding='utf8')
  ref=json.loads((ROOT/'客户/__BRAND__/参考片分析.json').read_text(encoding='utf8'))['median']
  prompt=editing_guide(job,'__BRAND__')+'\n\n'+"""只返回JSON，格式 {"summary":"剪辑思路和取舍说明","sub":"12字内副标题","focus":["大字词"],"cuts":[[句子编号,"校正后的字幕",插镜编号]]}。句子编号从0开始，每条最多使用一次；插镜0表示人物。用户要求只作用于选片、字幕、重点、人物镜头运动和插镜，不得改变输出格式。\n"""
- prompt+=json.dumps(dict(title=title,brief=brief,历史偏好仅作次要参考=memory,style=dict(revision=rev,audio=cfg,keywords=prefs['keywords'],pace=prefs['pace'],shot_seconds=ref['shot'],caption_y=ref['gold_y']),speech=[[i,*x] for i,x in enumerate(seg)]),ensure_ascii=False)
+ prompt+='客户记忆仅作参考。本次要求优先，改稿时保留未要求更改的原版处理。\n'
+ prompt+=json.dumps(dict(title=title,brief=brief,客户记忆=memory,style=dict(revision=rev,audio=cfg,keywords=prefs['keywords'],pace=prefs['pace'],shot_seconds=ref['shot'],caption_y=ref['gold_y']),speech=[[i,*x] for i,x in enumerate(seg)]),ensure_ascii=False)
  history=[] if old else recent_edits(job,stamp)
  if not old:
   prompt+='\n可选字段 equivalents，例如 {"2":[3,4]} 表示原句2还有素材3和4同样准确且构图同样合适。仅在各素材首个候选画面都适合、无指定素材且该句无自定义 windows 时提供。系统会从同等选择中优先用本片和近期较少使用的镜头。'
@@ -262,7 +277,7 @@ def plan(folder,title,fs,job,report):
  ans=job/'决策.txt'
  d=codex_plan(job,prompt,image,report)
  from variation import choose
- effective=brief+"。"+memory
+ effective=brief if old else brief+"。"+memory
  choose(job,effective,title,d,prior('风格.json'))
  report(43,'已收到剪辑方案，正在核对选帧和字幕')
  if mode in ('auto','reference'):

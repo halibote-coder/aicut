@@ -14,21 +14,20 @@ main{max-width:1230px}.grid{align-items:start}.right .stage{min-height:475px}.fi
 <label class=field>素材文件夹</label>
 <button class=pick id=pick><svg width="53" height="48" viewBox="0 0 54 48"><path fill="#287359" d="M3 10Q3 6 8 6H21L28 12H45Q49 12 49 17V39H3Z"/><rect x="8" y="15" width="36" height="18" rx="3" fill="#fff"/><path fill="#86ceb0" d="M3 40L8 21Q9 18 13 18H50Q54 18 53 22L48 39Q47 42 43 42H6Z"/><path d="M25 25L33 30 25 35Z" fill="#13533d"/></svg><div><b>选择素材</b><small>口播、产品或品牌视频</small></div></button>
 <input id=path aria-label="素材路径" placeholder="或在这里粘贴文件夹路径"><div class=hint id=meta>建议将主视频命名为「口播.mp4」</div>
-<label class=field for=profile>客户偏好 <small>选填 · 同名沿用，留空使用本机默认</small></label><input id=profile maxlength=32 placeholder="客户代号，例如 A01">
 <label class=field for=taskNo>任务编号 <small>选填</small></label>
 <input id=taskNo maxlength=32 placeholder="例如 HC-001，留空沿用原命名">
 <div class=field>封面</div><div class=modes id="refModes"><button data-choice=auto>AI 生成</button><button data-choice=upload>上传封面</button><button data-choice=none>不加封面</button></div>
 <div class=uploadPane id="refPane" hidden><select aria-label="上传图片用途" id="refUse"><option value=direct>直接使用成图</option><option value=brand>底图融合标题</option><option value=reference>参考排版，换成本次主讲人</option></select><div style="margin:14px 0"><label for="ref" class=help style="cursor:pointer">选择图片</label> <small id="refHint">JPG / PNG / WebP · 最大 8 MB</small>
 <input hidden type=file id="ref" accept="image/jpeg,image/png,image/webp"><img hidden id="refPreview" style="display:block;max-height:130px;margin-top:8px;border-radius:8px"><button hidden id="refClear" class=help>移除</button>
-</div><div id=saveDefault><label><input type=checkbox id=remember style="width:auto;height:auto"> 设为常用参考图</label></div></div><p class=coverNote id="refTip"></p><label class=field for=title id=titleLabel>封面标题</label><div class=title><input id=title maxlength=12 placeholder="例如，新年计划"><small id=num>0 / 12</small></div>
+</div><div id=saveDefault><label><input type=checkbox id=remember style="width:auto;height:auto"> 仅为识别到的客户记住此参考图</label></div></div><p class=coverNote id="refTip"></p><label class=field for=title id=titleLabel>封面标题</label><div class=title><input id=title maxlength=12 placeholder="例如，新年计划"><small id=num>0 / 12</small></div>
 
 <label class=field for=brief>剪辑要求 <small>选填</small></label><textarea id=brief maxlength=500 rows=3 placeholder="例如，保留开场和祝福，讲到产品时插入特写，重点突出交付能力。" style="width:100%;box-sizing:border-box;resize:vertical;padding:12px;border:1px solid #d6e1da;border-radius:12px;font:inherit"></textarea>
 <div id=error role=alert></div><button id=go class=primary>开始制作</button>
-<footer><span class=green>本机渲染</span> · 转写、偏好、要求及候选图交给 Codex</footer></section>
+<footer><span class=green>本机渲染</span> · 转写、客户记忆、要求及候选图交给 Codex</footer></section>
 <section class=right><div class=row><h2>成片预览</h2><span class=tag id=state>示例成片</span></div>
 <div class=stage><video controls playsinline preload=metadata></video><div id=progress hidden><b id=pct></b><progress max=100></progress><span id=step></span></div></div>
 <details hidden id=coverBox style="padding:10px 0"><summary style="cursor:pointer">查看封面　·　竖屏 JPG</summary><img id=poster alt="成片封面" style="display:block;width:220px;margin:12px auto;border-radius:10px"><a id=saveCover download>下载高清封面 JPG</a></details><button id=revise class=help hidden style="margin:12px 0">二次修改　↗</button><div id=caption></div><div class=controls><a id=mp4 download>↓　下载成片 MP4</a><a id=zip download>↓　剪映草稿 ZIP</a></div></section></div>
-<div id=history><div class=row><h2>最近作品</h2><small>保存在这台电脑上</small></div><div id=list></div></div><details id=trace style="margin:20px 0;padding:18px;background:white;border-radius:16px"><summary style="cursor:pointer"><b>Codex 剪辑记录</b>　<span id=traceState>选择任务查看</span></summary><p id=reason></p><pre id=traceBody style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;font:inherit"></pre></details>
+<div id=history><div class=row><h2>最近作品</h2><small>保存在这台电脑上</small></div><div id=list></div></div><details id=trace style="margin:20px 0;padding:18px;background:white;border-radius:16px"><summary style="cursor:pointer"><b>Codex 剪辑记录</b>　<span id=traceState>选择任务查看</span></summary><p id=reason></p><button class=help id=isolate hidden>排除此项目的客户记忆</button><pre id=traceBody style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;font:inherit"></pre></details>
 </main>
 <dialog><div class=row><h2>使用说明 · v__VERSION__</h2><button class=help onclick="this.closest('dialog').close()">关闭</button></div><p>① 请在安装工作台的电脑上登录 Codex。每次只选一个项目目录，主视频名包含「口播」优先，否则使用体积最大的视频。最多取前 32 条辅助视频做画面索引。</p><p>② 确认主视频，选择封面方式，按提示填写标题。每次制作使用当前 Codex 账号额度。制作时请勿关机。</p><p>③ 完成后请先检查字幕和选镜。下载 ZIP 后解压，运行工程内的「导入草稿.ps1」，填入剪映设置里的草稿目录。下载地址仅限本机。</p></dialog>
 <dialog id=revision><div class=row><h2>二次修改</h2><button class=help onclick="this.closest('dialog').close()">取消</button></div>
@@ -70,13 +69,8 @@ for(const k of ['ref','altRef']){
  input.onchange=()=>{const f=input.files[0];if(!f)return
  const img=$('#'+k+'Preview');if(img.src)URL.revokeObjectURL(img.src)
  img.src=URL.createObjectURL(f);img.hidden=false;$('#'+k+'Clear').hidden=false;$('#'+k+'Hint').textContent=f.name}
- $('#'+k+'Clear').onclick=async()=>{if(k==='ref'&&input.dataset.inherit==='default'&&confirm('同时取消以后自动沿用这张参考图？'))await post('forget-cover');resetRef(k)}
+ $('#'+k+'Clear').onclick=async()=>{resetRef(k)}
 }
-post('default-cover').then(r=>{
- if(r.exists&&!$('#ref').files.length){
-  choose('ref','reference');$('#ref').dataset.inherit='default';$('#refHint').textContent='沿用常用参考，每次重新匹配';$('#refClear').hidden=false
- }
-}).catch(()=>{})
 async function reference(k){
  if(!uploaded(modes[k]))return ''
  const input=$('#'+k),f=input.files[0];if(!f&&!input.dataset.inherit)throw Error('请上传封面图片');if(!f)return input.dataset.inherit
@@ -124,13 +118,20 @@ $('#envCheck').onclick=()=>checkEnv()
 let selected='',last='',cache='',busy=false
 async function inspect(mode){$('#error').textContent='';try{let d=await post(mode,{dir:$('#path').value});if(!d.dir)return;$('#path').value=d.dir;$('#meta').textContent=d.count+' 条视频　·　主视频 '+d.main;cache=d.dir}catch(e){$('#error').textContent=e.message}}
 $('#pick').onclick=()=>inspect('pick');$('#path').onchange=()=>inspect('inspect');$('#title').oninput=e=>$('#num').textContent=e.target.value.length+' / 12'
-$('#go').onclick=async()=>{let dir=$('#path').value.trim(),title=$('#title').value.trim();if(!dir||(!title&&needsTitle(modes.ref))){$('#error').textContent=!dir?'请选择素材文件夹':'请填写封面标题';return}$('#go').disabled=true;try{if(cache!==dir){await inspect('inspect');if(cache!==$('#path').value)return}let r=await post('start',{dir,title,mode:modes.ref,profile:$('#profile').value.trim(),taskNo:$('#taskNo').value.trim(),reference:await reference('ref'),remember:$('#remember').checked,brief:$('#brief').value});if($('#remember').checked&&$('#ref').files.length)$('#ref').dataset.inherit='default';selected=r.id;await refresh()}catch(e){$('#error').textContent=e.message}finally{$('#go').disabled=busy||!envReady}}
+$('#go').onclick=async()=>{let dir=$('#path').value.trim(),title=$('#title').value.trim();if(!dir||(!title&&needsTitle(modes.ref))){$('#error').textContent=!dir?'请选择素材文件夹':'请填写封面标题';return}$('#go').disabled=true;try{if(cache!==dir){await inspect('inspect');if(cache!==$('#path').value)return}let r=await post('start',{dir,title,mode:modes.ref,taskNo:$('#taskNo').value.trim(),reference:await reference('ref'),remember:$('#remember').checked,brief:$('#brief').value});$('#brief').value='';resetRef('ref');$('#remember').checked=false;choose('ref','auto');selected=r.id;await refresh()}catch(e){$('#error').textContent=e.message}finally{$('#go').disabled=busy||!envReady}}
+$('#isolate').onclick=async()=>{
+ const id=selected
+ if(!confirm('将本项目所有版本从今后的客户识别、偏好和剪辑历史中排除？已有成片不受影响。'))return
+ try{await post('isolate',{id});await trace(id)}catch(e){alert(e.message)}
+}
 async function trace(id){
+ $('#isolate').hidden=true
  const r=await post('trace',{id});if(id!==selected)return
  $('#traceState').textContent=r.done?'已收到回复':r.thread?'会话已启动':r.reply?'已保存回复':r.prompt?'正在连接':'暂无调用记录'
  try{$('#reason').textContent=JSON.parse(r.reply).summary||''}catch{$('#reason').textContent=''}
  const pretty=s=>{try{return JSON.stringify(JSON.parse(s),null,2)}catch{return s}}
- $('#traceBody').textContent=['后台 CLI 会话  '+(r.thread||'暂无编号'),'Codex 回复',pretty(r.reply)||'暂无回复','实际执行的剪辑方案',pretty(r.applied)||'暂无记录','请求正文'+(r.image?'（附素材索引图）':''),r.prompt||'未保存请求正文'].join('\n\n')
+ $('#isolate').hidden=!r.canIsolate
+ $('#traceBody').textContent=['客户记忆 · '+r.customer,'后台 CLI 会话  '+(r.thread||'暂无编号'),'Codex 回复',pretty(r.reply)||'暂无回复','实际执行的剪辑方案',pretty(r.applied)||'暂无记录','请求正文'+(r.image?'（附素材索引图）':''),r.prompt||'未保存请求正文'].join('\n\n')
 }
 let source=null,folder=''
 $('#relink').onclick=async()=>{try{const r=await post('pick');if(r.dir){folder=r.dir;$('#sourcePath').textContent=r.dir}}catch(e){$('#revisionError').textContent=e.message}}

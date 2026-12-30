@@ -16,13 +16,18 @@ def restore():
   jobs[j['id']]=j
 def work(j,folder):
  job=tasks/j['id']
- def report(n,msg):j.update(pct=n,msg=msg);save(j)
+ def report(n,msg):
+  if n==24:
+   state=json.loads((job/'state.json').read_text('utf8'))
+   for k in ('profile','mode'):
+    if k in state:j[k]=state[k]
+  j.update(pct=n,msg=msg);save(j)
  try:
   v,z=make(folder,j['title'],job,report)
   try:
-   from variation import history
+   from customer_memory import history
    history(job,(job/'要求.txt').read_text('utf8'),True)
-  except Exception:(job/'偏好保存失败.log').write_text(traceback.format_exc(),encoding='utf8')
+  except Exception:(job/'客户记忆保存失败.log').write_text(traceback.format_exc(),encoding='utf8')
   j.update(video=str(v),draft=str(z));report(100,'制作完成')
  except Exception as exc:
   (job/'异常.log').write_text(traceback.format_exc(),encoding='utf8')
@@ -199,14 +204,21 @@ class H(BaseHTTPRequestHandler):
   if self.headers.get('Host')!=host or self.headers.get('X-Studio')!=token or self.headers.get('Origin')!='http://'+host:return self.send_error(403)
   try:
    data=json.loads(self.rfile.read(min(12000000,int(self.headers['Content-Length']))))
-   if self.path=='/forget-cover':
-    (W/'常用参考.jpg').unlink(missing_ok=True);return self.send({})
-   if self.path=='/default-cover':return self.send({'exists':(W/'常用参考.jpg').is_file()})
    if self.path=='/environment':
     action=data.get('action','check')
     if action not in ('check','install','login','status'):raise ValueError('未知操作')
     if action in ('install','login') and any(0<=x['pct']<100 for x in jobs.values()):raise ValueError('请等当前任务完成再操作')
     return self.send(environment(action))
+   if self.path=='/isolate':
+    key=data.get('id','')
+    with lock:
+     if not re.fullmatch('[0-9a-f]{18}',key) or key not in jobs:raise ValueError('未找到作品')
+     if any(0<=x['pct']<100 for x in jobs.values()):raise ValueError('请等制作结束')
+     family=jobs[key].get('family') or key
+     for k,x in jobs.items():
+      if (x.get('family') or k)==family and (tasks/k/'客户识别.json').is_file():
+       (tasks/k/'隔离记忆').touch()
+    return self.send({})
    if self.path=='/trace':
     key=data.get('id','')
     if key not in jobs or not re.fullmatch('[0-9a-f]{18}',key):return self.send({})
@@ -219,7 +231,11 @@ class H(BaseHTTPRequestHandler):
      try:
       event=json.loads(line);events[event['type']]=event
      except (ValueError,KeyError):pass
-    return self.send(dict(thread=events.get('thread.started',{}).get('thread_id'),done='turn.completed' in events,prompt=readfile('请求.txt'),reply=readfile('决策.txt'),applied=readfile('执行.json'),image=(path/'素材索引.jpg').exists()))
+    from customer_identity import record
+    identity=record(path)
+    isolated=(path/'隔离记忆').exists()
+    summary='已隔离' if isolated else (identity.get('name') or '独立项目')+' · '+identity.get('reason','旧任务未分配')
+    return self.send(dict(customer=summary,canIsolate=bool(identity.get('trusted') and not isolated),thread=events.get('thread.started',{}).get('thread_id'),done='turn.completed' in events,prompt=readfile('请求.txt'),reply=readfile('决策.txt'),applied=readfile('执行.json'),image=(path/'素材索引.jpg').exists()))
    name=pick() if self.path=='/pick' else data.get('dir','').strip().strip('"')
    parent=None
    if self.path=='/revise':
@@ -244,11 +260,7 @@ class H(BaseHTTPRequestHandler):
    if self.path not in ('/start','/revise') or not 1<=len(title)<=12 or re.search(r'[{}\\\r\n]',title):raise ValueError('请填写 1 至 12 字标题')
    ref=data.get('reference','') if mode in ('direct','brand','reference') else ''
    content=None
-   if ref=='default':
-    src=W/'常用参考.jpg'
-    if not src.is_file():raise ValueError('尚未保存常用参考图，请先选择一张封面')
-    content=src.read_bytes()
-   elif ref=='inherit' and parent:
+   if ref=='inherit' and parent:
     src=tasks/pid/'参考封面.jpg'
     if src.is_file():content=src.read_bytes()
    elif ref:
@@ -270,12 +282,12 @@ class H(BaseHTTPRequestHandler):
     key=time.strftime('%Y%m%d%H%M%S')+secrets.token_hex(2)
     family=parent.get('family',pid) if parent else key
     version=1+max((x.get('version',1) for x in jobs.values() if x.get('family',x['id'])==family),default=0)
-    profile=parent.get('profile','') if parent else str(data.get('profile','')).strip()[:32]
+    profile='isolated-'+key
     j=dict(id=key,profile=profile,mode=mode,title=title,taskNo=number,pct=1,msg='准备素材',folder=str(folder),family=family,version=version,parent=pid if parent else '')
     (tasks/key).mkdir()
     if content:
      (tasks/key/'参考封面.jpg').write_bytes(content)
-     if mode=='reference' and data.get('remember') is True:(W/'常用参考.jpg').write_bytes(content)
+     j['rememberCover']=mode=='reference' and data.get('remember') is True
     if parent and not parent.get('folder'):
      parent['folder']=str(folder);save(parent)
     (tasks/key/'要求.txt').write_text(str(data.get('brief',''))[:500],encoding='utf8');save(j);jobs[key]=j

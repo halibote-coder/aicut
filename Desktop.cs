@@ -9,6 +9,9 @@ using System.Runtime.InteropServices;
 using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
 
+[assembly:System.Reflection.AssemblyProduct("映织口播工作台")]
+[assembly:System.Reflection.AssemblyFileVersion("1.0.23.0")]
+[assembly:System.Reflection.AssemblyDescription("映织口播工作台正式版")]
 class Studio : Form {
  const string Home="http://127.0.0.1:18768/";
  const string Title="映织口播工作台";
@@ -38,7 +41,13 @@ class Studio : Form {
  }
  SHChangeNotify(0x8000000,0,IntPtr.Zero,IntPtr.Zero);
  }
- [STAThread] static int Main(string[] args){
+ [STAThread] static int Main(string[] args){ if(args.Length==2 && args[0]=="/verify"){
+ try{
+ using(var rsa=new System.Security.Cryptography.RSACryptoServiceProvider()){
+ rsa.PersistKeyInCsp=false;
+ rsa.FromXmlString(File.ReadAllText(Path.Combine(Application.StartupPath,"public.xml")));
+ return rsa.VerifyData(File.ReadAllBytes(Path.Combine(args[1],"app.zip")),"SHA256",File.ReadAllBytes(Path.Combine(args[1],"app.sig")))?0:1;
+ }}catch{return 2;}}
  SetProcessDPIAware();
  Application.EnableVisualStyles();Directory.SetCurrentDirectory(Application.StartupPath);
  try{
