@@ -9,11 +9,91 @@ lock=Lock()
 jobs={}
 def save(j):
  p=tasks/j['id']/'state.json';temp=p.with_suffix('.tmp');temp.write_text(json.dumps(j,ensure_ascii=False),encoding='utf8');temp.replace(p)
+from threading import Condition
+wake=Condition(lock)
+
+def snapshot(folder,fs):
+ return [[str(p.relative_to(folder)),p.stat().st_size,p.stat().st_mtime_ns] for p in fs]
+
 def restore():
  for p in sorted(tasks.glob('*/state.json')):
-  j=json.loads(p.read_text(encoding='utf8'))
-  if 0<=j['pct']<100:j.update(pct=-1,msg='上次服务已停止，请重新制作');save(j)
-  jobs[j['id']]=j
+  try:
+   j=json.loads(p.read_text(encoding='utf8'))
+   if not isinstance(j,dict) or j.get('id')!=p.parent.name or not re.fullmatch('[0-9a-f]{18}',j['id']):continue
+   if type(j.get('pct'))!=int:continue
+   if type(j.get('queuedAt'))!=int:j['queuedAt']=0
+   if 0<=j['pct']<100 and not (j['pct']==0 and j['queuedAt'] and j.get('inputs')):
+    j.update(pct=-1,msg='上次制作中断，请重新提交');save(j)
+   jobs[j['id']]=j
+  except (OSError,ValueError,TypeError):traceback.print_exc()
+
+def pending():
+ return sorted((j for j in jobs.values() if j['pct']==0),key=lambda j:j['queuedAt'])
+
+def job_list():
+ with lock:
+  running=[j for j in jobs.values() if 0<j['pct']<100]
+  past=sorted((j for j in jobs.values() if j['pct']<0 or j['pct']==100),
+              key=lambda j:(j['id']!='sample',j['id'][:14],j.get('queuedAt',0),j['id']),reverse=True)
+  return ([dict(j,position=0) for j in running]+
+          [dict(j,position=i,msg=f'等待第 {i} 位 · 轮到本条时自动开始') for i,j in enumerate(pending(),1)]+
+          [dict(j,position=0) for j in past])
+
+def new_key():
+ while True:
+  key=time.strftime('%Y%m%d%H%M%S')+secrets.token_hex(2)
+  if key not in jobs and not (tasks/key).exists():return key
+
+def enqueue(j):
+ # Save all inputs before waking the single consumer. Caller holds lock.
+ seq=max((x.get('queuedAt',0) for x in jobs.values()),default=0)
+ j.update(pct=0,msg='等待制作',queuedAt=max(time.time_ns(),seq+1),profile='isolated-'+j['id'])
+ save(j)
+ jobs[j['id']]=j
+ wake.notify()
+
+def queue_action(action,key):
+ with lock:
+  src=jobs.get(key)
+  if not src or key=='sample':raise ValueError('找不到任务')
+  if action=='/cancel':
+   if src['pct']!=0:raise ValueError('仅可取消等待中的任务')
+   updated=dict(src,pct=-2,msg='已取消排队')
+   save(updated);src.update(updated)
+   return key
+  if src['pct']!=-1 or not src.get('inputs'):raise ValueError('请使用原素材重新提交')
+  if any(x.get('retryOf')==key and 0<=x['pct']<100 for x in jobs.values()):raise ValueError('已经重新排队')
+  new=new_key()
+  j={k:src[k] for k in ('title','taskNo','folder','parent','family','inputs','rememberCover','requestedMode') if k in src}
+  j.update(id=new,retryOf=key,version=src.get('version',1))
+  if 'requestedMode' in j:j['mode']=j['requestedMode']
+  dest=tasks/new;dest.mkdir()
+  shutil.copyfile(tasks/key/'要求.txt',dest/'要求.txt')
+  if j.get('mode') in ('brand','reference','direct'):shutil.copyfile(tasks/key/'参考封面.jpg',dest/'参考封面.jpg')
+  enqueue(j)
+  return new
+
+def consume():
+ while True:
+  with wake:
+   wake.wait_for(lambda:any(j['pct']==0 for j in jobs.values()))
+   j=pending()[0]
+   j.update(pct=1,msg='正在核对排队素材')
+  try:
+   save(j)
+   folder=Path(j['folder'])
+   if not folder.is_dir() or snapshot(folder,files(folder))!=j['inputs']:
+    raise ValueError('排队期间素材已移动或更改，请恢复原素材后重试，或重新提交')
+   work(j,folder)
+  except Exception as exc:
+   # Failure writing a task log must not terminate the queue.
+   with lock:
+    j.update(pct=-1,msg=str(exc)[:140] if isinstance(exc,ValueError) else '素材或任务目录不可用，请检查后重试')
+    try:save(j)
+    except OSError:traceback.print_exc()
+   try:(tasks/j['id']/'异常.log').write_text(traceback.format_exc(),encoding='utf8')
+   except OSError:traceback.print_exc()
+
 def work(j,folder):
  job=tasks/j['id']
  def report(n,msg):
@@ -21,7 +101,9 @@ def work(j,folder):
    state=json.loads((job/'state.json').read_text('utf8'))
    for k in ('profile','mode'):
     if k in state:j[k]=state[k]
-  j.update(pct=n,msg=msg);save(j)
+  with lock:
+   updated=dict(j,pct=n,msg=msg)
+   save(updated);j.update(updated)
  try:
   v,z=make(folder,j['title'],job,report)
   try:
@@ -162,8 +244,8 @@ class H(BaseHTTPRequestHandler):
   u=urlparse(self.path)
   if u.path=='/':return self.send((W/'index.html').read_bytes().replace(b'__TOKEN__',token.encode()),200,'text/html')
   if u.path=='/jobs':
-   with lock:items=list(jobs.values())[::-1]
-   return self.send([{**{k:j[k] for k in ['id','title','pct','msg']},'mode':j.get('mode','reference' if (tasks/j['id']/'参考封面.jpg').exists() else 'auto'),'hasVideo':Path(j.get('video','')).is_file(),'hasDraft':Path(j.get('draft','')).is_file(),'taskNo':j.get('taskNo',''),'version':j.get('version',1),'parent':j.get('parent',''),'reference':(tasks/j['id']/'参考封面.jpg').is_file(),'linked':bool(j.get('folder') and Path(j['folder']).is_dir()),'cover':(tasks/j['id']/'封面.jpg').is_file(),'ready':all(Path(j.get(k,'')).is_file() for k in ['video','draft'])} for j in items])
+   items=job_list()
+   return self.send([{**{k:j[k] for k in ['id','title','pct','msg','position']},'canRetry':j['pct']==-1 and bool(j.get('inputs')),'mode':j.get('mode','reference' if (tasks/j['id']/'参考封面.jpg').exists() else 'auto'),'hasVideo':Path(j.get('video','')).is_file(),'hasDraft':Path(j.get('draft','')).is_file(),'taskNo':j.get('taskNo',''),'version':j.get('version',1),'parent':j.get('parent',''),'reference':(tasks/j['id']/'参考封面.jpg').is_file(),'linked':bool(j.get('folder') and Path(j['folder']).is_dir()),'cover':(tasks/j['id']/'封面.jpg').is_file(),'ready':all(Path(j.get(k,'')).is_file() for k in ['video','draft'])} for j in items])
   try:
    _,key,kind=u.path.split('/')
    if key in jobs and kind=='diagnostic' and jobs[key]['pct']<0:
@@ -209,6 +291,8 @@ class H(BaseHTTPRequestHandler):
     if action not in ('check','install','login','status'):raise ValueError('未知操作')
     if action in ('install','login') and any(0<=x['pct']<100 for x in jobs.values()):raise ValueError('请等当前任务完成再操作')
     return self.send(environment(action))
+   if self.path in ('/cancel','/retry'):
+    return self.send({'id':queue_action(self.path,data.get('id',''))})
    if self.path=='/isolate':
     key=data.get('id','')
     with lock:
@@ -278,20 +362,21 @@ class H(BaseHTTPRequestHandler):
    env=environment('check')
    if env['state']!='ready':raise ValueError(env['msg'])
    with lock:
-    if any(0<=x['pct']<100 for x in jobs.values()):raise ValueError('请等待当前任务完成')
-    key=time.strftime('%Y%m%d%H%M%S')+secrets.token_hex(2)
+    key=new_key()
     family=parent.get('family',pid) if parent else key
     version=1+max((x.get('version',1) for x in jobs.values() if x.get('family',x['id'])==family),default=0)
     profile='isolated-'+key
     j=dict(id=key,profile=profile,mode=mode,title=title,taskNo=number,pct=1,msg='准备素材',folder=str(folder),family=family,version=version,parent=pid if parent else '')
+    j['inputs']=snapshot(folder,fs)
+    j['requestedMode']=mode
     (tasks/key).mkdir()
     if content:
      (tasks/key/'参考封面.jpg').write_bytes(content)
      j['rememberCover']=mode=='reference' and data.get('remember') is True
     if parent and not parent.get('folder'):
      parent['folder']=str(folder);save(parent)
-    (tasks/key/'要求.txt').write_text(str(data.get('brief',''))[:500],encoding='utf8');save(j);jobs[key]=j
-   Thread(target=work,args=(j,folder)).start();self.send({'id':key})
+    (tasks/key/'要求.txt').write_text(str(data.get('brief',''))[:500],encoding='utf8');enqueue(j)
+   self.send({'id':key})
   except ValueError as e:self.send({'error':str(e)},400)
   except Exception:self.send({'error':'无法打开该目录，请检查路径或权限'},400)
 
@@ -322,4 +407,5 @@ if __name__=='__main__':
  print('映织工作台 http://'+host+'   制作期间请保持窗口开启',flush=True)
  if '--test' not in sys.argv:open_window()
  Thread(target=idle,daemon=True).start()
+ Thread(target=consume,name='剪辑队列',daemon=True).start()
  srv.serve_forever()
