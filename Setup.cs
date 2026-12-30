@@ -5,7 +5,7 @@ using System.Diagnostics;
 using System.Windows.Forms;
 using System.Reflection;
 [assembly:AssemblyProduct("映织口播工作台安装程序")]
-[assembly:AssemblyFileVersion("1.0.23.0")]
+[assembly:AssemblyFileVersion("1.0.24.0")]
 class Setup {
  static string DefaultPath(){return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"YingzhiStudio");}
  static string Check(string raw){
@@ -40,6 +40,26 @@ class Setup {
  static bool Fallback(IWin32Window owner,Exception e){
   return MessageBox.Show(owner,Hint(e)+"\n\n是否切换到默认安装位置？\n"+DefaultPath(),"请选择其他安装位置",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)==DialogResult.Yes;
  }
+static void Repair(string dir){
+ dir=Path.GetFullPath(dir);
+ string lib=Path.Combine(dir,@"runtime\Lib");
+ string target=Path.Combine(lib,"codex-rejected-cas.pem");
+ if(!File.Exists(Path.Combine(dir,"Yingzhi.exe")) || !File.Exists(Path.Combine(dir,"version")) ||
+    !File.Exists(Path.Combine(lib,"ssl.py")))throw new IOException("请选择已安装映织的目录。");
+ if(File.Exists(target))throw new IOException("证书依赖已存在，无需修复。请重新打开映织检查更新。");
+ using(var sha=System.Security.Cryptography.SHA256.Create())
+ using(var src=File.OpenRead(Path.Combine(lib,"ssl.py"))){
+  if(BitConverter.ToString(sha.ComputeHash(src)).Replace("-","")!="95480A05E5FA7C3BB21AD342E4657381C0EB3812E6B8A328A5AB3CCA8D16F993")
+   throw new IOException("此运行库与修复文件不匹配，未改动原目录。");
+ }
+ using(Stream stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("bundle"))
+ using(ZipArchive zip=new ZipArchive(stream,ZipArchiveMode.Read)){
+  var entry=zip.GetEntry("runtime/Lib/codex-rejected-cas.pem");
+  string tmp=target+"."+Guid.NewGuid().ToString("N");
+  try{entry.ExtractToFile(tmp);File.Move(tmp,target);}
+  finally{if(File.Exists(tmp))File.Delete(tmp);}
+ }
+}
 static string Pick(string initial){
  using(Form f=new Form()){
  f.Text="映织 · 安装工作台"; f.StartPosition=FormStartPosition.CenterScreen;f.FormBorderStyle=FormBorderStyle.FixedDialog;
@@ -54,12 +74,18 @@ static string Pick(string initial){
  if(Directory.Exists(Path.GetDirectoryName(initial)))d.SelectedPath=Path.GetDirectoryName(initial);
  if(d.ShowDialog(f)==DialogResult.OK)path.Text=Path.Combine(d.SelectedPath,"YingzhiStudio");
  }};
- Label note=new Label{Left=24,Top=121,Width=520,Height=100,Text="建议使用默认目录。安装前将检查读写权限，请避开系统目录。\\n\\n需本机已登录 Codex。启动时检查更新。制作时会将标题、要求、风格偏好、转写和素材缩略图交给 Codex。".Replace("\\n","\n")};
+ Label note=new Label{Left=24,Top=121,Width=520,Height=100,Text="新安装请选择空目录。旧版无法更新时，选择原安装目录，点击「修复更新」，保留原作品。\\n\\n需本机已登录 Codex。启动时检查更新。制作时会将标题、要求、风格偏好、转写和素材缩略图交给 Codex。".Replace("\\n","\n")};
  Button install=new Button{Text="开始安装",Left=423,Top=235,Width=120,Height=38};
  Button cancel=new Button{Text="取消",Left=310,Top=235,Width=100,Height=38,DialogResult=DialogResult.Cancel};
  Button reset=new Button{Text="使用默认目录",Left=24,Top=235,Width=150,Height=38};
  reset.Click+=delegate{path.Text=DefaultPath();};
  f.Controls.Add(reset);
+ Button repair=new Button{Text="修复更新",Left=188,Top=235,Width=100,Height=38};
+ repair.Click+=delegate{
+  try{Repair(path.Text.Trim().Trim('"'));MessageBox.Show(f,"已补齐更新依赖。请关闭并重新打开映织，启动时会自动检查更新。");f.DialogResult=DialogResult.Cancel;}
+  catch(Exception ex){MessageBox.Show(f,Hint(ex));}
+ };
+ f.Controls.Add(repair);
  install.Click+=delegate{
   try{
    path.Text=Check(path.Text.Trim().Trim('"'));
@@ -71,6 +97,7 @@ static string Pick(string initial){
  }}
 
  [STAThread] static int Main(string[] args){
+ if(args.Length==2 && args[0]=="/repair"){try{Repair(args[1]);return 0;}catch{return 2;}}
  bool test=args.Length==2 && args[0]=="/extract";
  bool probe=args.Length==2 && args[0]=="/checkpath";
  if(probe){try{Check(args[1]);return 0;}catch(UnauthorizedAccessException){return 5;}catch{return 2;}}

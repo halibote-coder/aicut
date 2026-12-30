@@ -74,6 +74,8 @@ def recover():
    if f.is_file() and f.name!='ready':shutil.copy2(f,f.relative_to(b))
  if b.exists():shutil.rmtree(b)
 def check():
+ import ssl
+ ssl.create_default_context()
  sp.run([sys.executable,'-c',"import sys;sys.path.insert(0,'工作台');import server,draft,brand,sherpa_onnx,tkinter;from PIL import Image"],check=True,timeout=60,creationflags=sp.CREATE_NO_WINDOW)
 host='127.0.0.1:18768'
 

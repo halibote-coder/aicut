@@ -10,7 +10,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
 
 [assembly:System.Reflection.AssemblyProduct("映织口播工作台")]
-[assembly:System.Reflection.AssemblyFileVersion("1.0.23.0")]
+[assembly:System.Reflection.AssemblyFileVersion("1.0.24.0")]
 [assembly:System.Reflection.AssemblyDescription("映织口播工作台正式版")]
 class Studio : Form {
  const string Home="http://127.0.0.1:18768/";
