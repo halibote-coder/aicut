@@ -1,5 +1,5 @@
 from make import *
-import account
+import account,diagnostics
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from threading import Thread,Lock
 import secrets,webbrowser,traceback
@@ -46,6 +46,7 @@ def new_key():
   if key not in jobs and not (tasks/key).exists():return key
 
 def enqueue(j):
+ j['reportOwner']=diagnostics.owner
  # Save all inputs before waking the single consumer. Caller holds lock.
  seq=max((x.get('queuedAt',0) for x in jobs.values()),default=0)
  j.update(pct=0,msg='等待制作',queuedAt=max(time.time_ns(),seq+1),profile='isolated-'+j['id'])
@@ -87,6 +88,7 @@ def consume():
     raise ValueError('排队期间素材已移动或更改，请恢复原素材后重试，或重新提交')
    work(j,folder)
   except Exception as exc:
+   diagnostics.record('fail','input',exc,j.get('reportOwner',''))
    # Failure writing a task log must not terminate the queue.
    with lock:
     j.update(pct=-1,msg=str(exc)[:140] if isinstance(exc,ValueError) else '素材或任务目录不可用，请检查后重试')
@@ -110,9 +112,13 @@ def work(j,folder):
   try:
    from customer_memory import history
    history(job,(job/'要求.txt').read_text('utf8'),True)
-  except Exception:(job/'客户记忆保存失败.log').write_text(traceback.format_exc(),encoding='utf8')
+  except Exception as err:
+   diagnostics.record('error','memory',err,j.get('reportOwner',''))
+   (job/'客户记忆保存失败.log').write_text(traceback.format_exc(),encoding='utf8')
   j.update(video=str(v),draft=str(z));report(100,'制作完成')
+  diagnostics.record('ok','done',user=j.get('reportOwner',''))
  except Exception as exc:
+  diagnostics.record('fail',diagnostics.stage(j['pct']),exc,j.get('reportOwner',''))
   (job/'异常.log').write_text(traceback.format_exc(),encoding='utf8')
   if getattr(exc,'returncode',0) in (3221225786,-1073741510):
    report(-1,'视频处理进程被中断，请重新制作。');return
@@ -254,7 +260,7 @@ class H(BaseHTTPRequestHandler):
   u=urlparse(self.path)
   if u.path=='/alive':return self.send({})
   signed=account.logged_in(self)
-  if u.path in ('/','/register','/login'):return self.send((W/('index.html' if signed else 'login.html')).read_bytes().replace(b'__TOKEN__',token.encode()),200,'text/html')
+  if u.path in ('/','/register','/login'):return self.send((W/('index.html' if signed else 'login.html')).read_bytes().replace(b'__DIAG__',b'checked' if diagnostics.enabled() else b'').replace(b'__TOKEN__',token.encode()),200,'text/html')
   if not signed:
    if u.path=='/jobs':return self.send([])  # Legacy launcher health check
    return self.send({'error':'请先登录'},401)
@@ -310,6 +316,12 @@ class H(BaseHTTPRequestHandler):
    data=json.loads(self.rfile.read(min(12000000,int(self.headers['Content-Length']))))
    if self.path in ('/register','/login','/logout'):return account.handle(self,data)
    if not account.logged_in(self):return self.send({'error':'请重新登录'},401)
+   if self.path=='/diagnostics':
+    diagnostics.configure(data.get('enabled') is True)
+    return self.send({'ok':True})
+   if self.path=='/ui-error':
+    diagnostics.record('ui','page')
+    return self.send({'ok':True})
    if self.path=='/fonts':
     from fonts import manage
     try:return self.send(manage(data.get('action','list'),data.get('values'),pick_fonts,data.get('mode'),data.get('preferred')))
@@ -409,7 +421,9 @@ class H(BaseHTTPRequestHandler):
     (tasks/key/'要求.txt').write_text(str(data.get('brief',''))[:500],encoding='utf8');enqueue(j)
    self.send({'id':key})
   except ValueError as e:self.send({'error':str(e)},400)
-  except Exception:self.send({'error':'无法打开该目录，请检查路径或权限'},400)
+  except Exception as exc:
+   diagnostics.record('error','operation',exc)
+   self.send({'error':'无法打开该目录，请检查路径或权限'},400)
 
 def open_window():
  url='http://'+host

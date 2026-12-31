@@ -28,7 +28,7 @@ main{max-width:1230px}.grid{align-items:start}.right .stage{min-height:475px}.fi
 #fontCards small{color:#587167;font-size:12px}
 </style>
 <main style="padding-top:26px">
-<div class=grid><section><div class=row style="flex-wrap:wrap"><h2>新建作品</h2><button class=help onclick="post('logout').then(()=>location.replace('/')).catch(e=>alert(e.message))">退出登录</button><div class=row style="margin-left:auto;gap:8px"><button type=button class=help title="重新加载页面，未提交的填写内容会清空，后台制作不受影响" onclick="location.reload()">刷新页面</button><button type=button class=help id=fontOpen>字体管理</button><button class=help onclick="document.querySelector('dialog').showModal()">使用说明</button></div></div>
+<div class=grid><section><div class=row style="flex-wrap:wrap"><h2>新建作品</h2><label style="font-size:12px" title="关闭后清空待上传的诊断记录"><input id="yzDiag" type="checkbox" style="width:auto;height:auto" __DIAG__> 自动上报诊断</label><button class=help onclick="post('logout').then(()=>location.replace('/')).catch(e=>alert(e.message))">退出登录</button><div class=row style="margin-left:auto;gap:8px"><button type=button class=help title="重新加载页面，未提交的填写内容会清空，后台制作不受影响" onclick="location.reload()">刷新页面</button><button type=button class=help id=fontOpen>字体管理</button><button class=help onclick="document.querySelector('dialog').showModal()">使用说明</button></div></div>
 <div hidden id=envPanel style="margin:12px 0;padding:12px;background:#eff6f1;border-radius:12px">
 <div class=row style="gap:8px;flex-wrap:wrap"><span role=status id=envMsg>正在检测 Codex CLI…</span><button class=help id=envCheck>重新检测</button></div>
 <div hidden id=installSteps style="margin:10px 0"><div style="background:#d6e6dd;border-radius:8px;overflow:hidden"><div id=installFill style="height:6px;background:#127055;transition:width .3s"></div></div><small id=installTime aria-live=polite></small></div>
@@ -79,6 +79,10 @@ main{max-width:1230px}.grid{align-items:start}.right .stage{min-height:475px}.fi
 <div class=row><button type=button id=fontReset class=help>恢复自由搭配</button><button type=button id=fontSave class=fontBtn>保存设置</button></div>
 </dialog>
 <script>
+let lastDiagnostic=0;
+function reportUI(){if(Date.now()-lastDiagnostic>30000){lastDiagnostic=Date.now();post('ui-error').catch(()=>{})}}
+window.addEventListener('error',reportUI);window.addEventListener('unhandledrejection',reportUI);
+document.querySelector('#yzDiag').onchange=async function(){try{await post('diagnostics',{enabled:this.checked})}catch{this.checked=!this.checked;alert('诊断设置保存失败')}}
 const $=s=>document.querySelector(s),post=async(k,x={})=>{let r=await fetch('/'+k,{method:'POST',headers:{'X-Studio':'__TOKEN__'},body:JSON.stringify(x)}),d=await r.json();if(!r.ok)throw Error(d.error);return d}
 ;(()=>{
  const panel=$('#fontPanel'),fields=$('#fontFields'),status=$('#fontStatus')

@@ -11,7 +11,7 @@ button{background:#125942;color:white;border:0;cursor:pointer;font-weight:bold}b
 <main><header><svg width="38" height="38" viewBox="0 0 38 38"><rect width="38" height="38" rx="11" fill="#125942"/><path d="M11 9L28 19 11 29Z" fill="#c3f1ce"/><path d="M11 19H28" stroke="#125942" stroke-width="2"/></svg>映织 <small>口播工作台 · v__VERSION__</small></header>
 <h1></h1><form><label>邮箱<input type=email required maxlength=254 placeholder="name@example.com" autocomplete=username></label>
 <label>密码<input type=password required minlength=8 maxlength=128 placeholder="请输入 8 至 128 位密码"></label>
-<div id=err role=alert></div><button></button></form><p></p></main>
+<div id=err role=alert></div><button></button></form><label style="font-size:12px;line-height:1.6"><input type="checkbox" id="diag" __DIAG__ style="width:auto;height:auto;display:inline"> 自动上报诊断，可随时关闭。关联账号发送任务结果、版本、系统与显卡品牌、错误类型和代码位置。离线暂存，不含素材、文案和密码。</label><p></p></main>
 <script>
 const reg=location.pathname==='/register', form=document.querySelector('form'),[email,pw,btn]=form.elements, msg=document.querySelector('#err');
 document.querySelector('h1').textContent=reg?'创建映织账号':'登录映织';
@@ -21,7 +21,7 @@ document.querySelector('p').innerHTML=reg?'已有账号？ <a href="/">返回登
 form.onsubmit=async e=>{
  e.preventDefault();btn.disabled=true;msg.textContent='';
  try{
- const r=await fetch(reg?'/register':'/login',{method:'POST',headers:{'Content-Type':'application/json','X-Studio':'__TOKEN__'},body:JSON.stringify({email:email.value,password:pw.value})});
+ const r=await fetch(reg?'/register':'/login',{method:'POST',headers:{'Content-Type':'application/json','X-Studio':'__TOKEN__'},body:JSON.stringify({email:email.value,password:pw.value,diagnostics:document.querySelector('#diag').checked})});
  if(r.ok)location.replace('/');else msg.textContent=(await r.json()).error
  }catch{msg.textContent='连接失败，请刷新页面后重试'}finally{btn.disabled=false}
 }

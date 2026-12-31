@@ -1,3 +1,4 @@
+import diagnostics
 import json, secrets, threading, time
 from http.cookies import SimpleCookie, CookieError
 from urllib.request import Request, urlopen
@@ -15,6 +16,7 @@ def authenticate(register,email,pw):
         with urlopen(req,timeout=15) as response:
             if response.url!=URL or response.status!=(201 if register else 200):
                 raise RuntimeError('Unexpected response')
+            ticket=response.headers.get('X-YZ-Ticket','')
             result=json.loads(response.read(2048))
     except HTTPError as exc:
         msg={400:'请检查邮箱格式和密码长度',401:'邮箱或密码错误',409:'该邮箱已注册，请登录',429:'操作频繁，请稍后再试'}.get(exc.code)
@@ -23,6 +25,8 @@ def authenticate(register,email,pw):
         raise
     if result!={'service':'yingzhi-v1','code':'registered' if register else 'authenticated'}:
         raise RuntimeError('Invalid response')
+
+    return ticket
 
 sessions={}
 attempts=[]
@@ -49,12 +53,17 @@ def handle(handler,data):
                 return handler.send({'error':'请求频繁，请稍后重试'},429)
             attempts.append(now)
         try:
-            authenticate(handler.path=='/register',data.get('email'),data.get('password'))
+            ticket=authenticate(handler.path=='/register',data.get('email'),data.get('password'))
         except ValueError as exc:
             return handler.send({'error':str(exc)},400)
         except Exception:
             return handler.send({'error':'暂时无法连接账号服务，请检查网络后重试'},503)
+        try:
+            if 'diagnostics' in data:diagnostics.configure(data['diagnostics'] is True)
+            diagnostics.login(data['email'],ticket)
+        except Exception:diagnostics.login()
         key=secrets.token_urlsafe(32)
+    if not key:diagnostics.login()
     with lock:
         sessions.pop(sid(handler),None)
         now=time.monotonic()

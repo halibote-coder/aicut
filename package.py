@@ -9,7 +9,7 @@ with zipfile.ZipFile('app.zip','w',zipfile.ZIP_STORED) as z:
   info.create_system=0
   z.writestr(info,data.encode('utf8'))
  put('version',v)
- names=['工作台/'+p for p in ('index.html','login.html','account.py','make.py','server.py','customer_identity.py','customer_memory.py','project_memory.py','director.py','craft.py')]+['引擎/'+p+'.py' for p in 'studio learn fonts voice_mix brand draft portable variation'.split()]
+ names=['工作台/'+p for p in ('index.html','login.html','account.py','diagnostics.py','make.py','server.py','customer_identity.py','customer_memory.py','project_memory.py','director.py','craft.py')]+['引擎/'+p+'.py' for p in 'studio learn fonts voice_mix brand draft portable variation'.split()]
  for name in names:
   data=(Path('app')/name).read_text(encoding='utf8')
   if name=='引擎/variation.py':
