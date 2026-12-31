@@ -233,9 +233,8 @@ def plan(folder,title,fs,job,report):
   report(33,'正在匹配封面字体、人物表情与姿态')
   from PIL import Image,ImageDraw
   from io import BytesIO
-  from fonts import inventory
   fonts=['Microsoft YaHei','Microsoft YaHei Light','Source Han Serif CN Heavy','SimSun','KaiTi','SimHei']
-  fonts+= [x for x in inventory().values() if x and x not in fonts and re.fullmatch(r'[\w -]{1,60}',x)]
+
   times=[];board=Image.new('RGB',(800,4*302))
   for i in range(16):
    report(33+i//3,f'正在提取人物候选画面 {i+1}/16')
@@ -259,6 +258,9 @@ def plan(folder,title,fs,job,report):
  if mode=='auto':
    prompt=prompt.replace('最后两张图依次是参考封面和本次主讲人候选表。','最后一张图是本次主讲人候选表。没有参考图，按品牌风格选择清晰自然、眼睛睁开且表情适合标题的画面，主副标题使用白色左对齐，放在下方蓝色渐变内。').replace('选最接近且清晰睁眼','选最佳且清晰睁眼')
  prompt+='\n根据口播主题在JSON顶层给出 mood，限温暖、商务、活力。封面只使用本次内容，不添加品牌标识或预设公司名。'
+ from fonts import candidates
+ fontcfg,design_prompt=candidates(job,brief,title)
+ prompt+=design_prompt
  prompt+=director.GUIDE+'目标秒数（0表示不限）：'+str(director.target(brief))
  (job/'请求.txt').write_text(prompt,encoding='utf8')
  ans=job/'决策.txt'
@@ -268,7 +270,7 @@ def plan(folder,title,fs,job,report):
  if creative:d=pm.select(d,seg,history,points,lengths,brief+'。'+memory)
  from variation import choose
  effective=brief if edit_mode=='局部改稿' else brief+"。"+memory
- choose(job,effective,title,d,prior('风格.json') if edit_mode=='局部改稿' else None)
+ choose(job,effective,title,d,prior('风格.json') if edit_mode=='局部改稿' else None,fontcfg,brief)
  report(43,'已收到剪辑方案，正在核对选帧和字幕')
  if mode in ('auto','reference'):
   c=d.get('cover',{})

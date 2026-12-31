@@ -108,7 +108,14 @@ def review(job,movie,ff,rendered=None):
  for pos,i in enumerate(data['ids']):
   if str(i) in data.get('requested',{}) and not cuts[pos][3]:
    fixes.append(f'原句 {i} 已撤下插镜，保留人物（匹配、节奏或用户限制）')
- lines=['映织 1.0.27 · 成片质量报告',f'预计 {duration:.2f} 秒，目标 {target or "不限"}','字幕安全区按 ASS 动效范围估算（720×1280）']
+ lines=['映织 1.0.30 · 成片质量报告',f'预计 {duration:.2f} 秒，目标 {target or "不限"}','字幕安全区按 ASS 动效范围估算（720×1280）']
+ style=movie.parent/'视觉设计.json'
+ if style.is_file():
+  visual=read(style)
+  lines.extend(['字体搭配：'+'、'.join(r+' '+f for r,f in visual['fonts'].items() if f),'动效 '+visual['effect']+' · 重点色 #'+visual['color']])
+  if visual['why']:lines.append('设计建议：'+visual['why'])
+  for change in visual['changes']:
+   (warnings if '请检查' in change else fixes).append(change)
  captions=norm(''.join(block.split(chr(10),2)[-1] for block in (job/'字幕.srt').read_text(encoding='utf8').split(chr(10)*2)))
  for i,key in data['facts']:
   if norm(key) not in captions:warnings.append(f'原句 {i} 的「{key}」未在字幕中找到，请核对校字')

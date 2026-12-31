@@ -215,6 +215,13 @@ def environment(action):
  finally:env_lock.release()
  return env_result
 
+def pick_fonts():
+ import tkinter as tk
+ from tkinter import filedialog
+ w=tk.Tk();w.withdraw();w.attributes('-topmost',True)
+ try:return filedialog.askopenfilenames(parent=w,title='选择本地字体（可多选）',filetypes=[('字体文件','*.ttf *.otf *.ttc *.otc')])
+ finally:w.destroy()
+
 def pick():
  import tkinter as tk
  from tkinter import filedialog
@@ -251,6 +258,11 @@ class H(BaseHTTPRequestHandler):
   if not signed:
    if u.path=='/jobs':return self.send([])  # Legacy launcher health check
    return self.send({'error':'请先登录'},401)
+  if u.path=='/font-preview':
+   from fonts import preview
+   from urllib.parse import parse_qs
+   try:return self.send(preview(parse_qs(u.query)['id'][0]),200,'image/png')
+   except Exception:return self.send_error(404)
   if u.path=='/session':return self.send({'ok':True})
   if u.path=='/jobs':
    items=job_list()
@@ -298,6 +310,10 @@ class H(BaseHTTPRequestHandler):
    data=json.loads(self.rfile.read(min(12000000,int(self.headers['Content-Length']))))
    if self.path in ('/register','/login','/logout'):return account.handle(self,data)
    if not account.logged_in(self):return self.send({'error':'请重新登录'},401)
+   if self.path=='/fonts':
+    from fonts import manage
+    try:return self.send(manage(data.get('action','list'),data.get('values'),pick_fonts,data.get('mode'),data.get('preferred')))
+    except OSError:raise ValueError('无法读写本机字体库，请检查文件权限和磁盘空间')
    if self.path=='/environment':
     action=data.get('action','check')
     if action not in ('check','install','login','status'):raise ValueError('未知操作')

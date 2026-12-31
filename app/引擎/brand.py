@@ -34,7 +34,7 @@ def package(args,out,ass,plan):
   if line.startswith('Dialogue: 0,'):
    a,b,text,role,font,mode,size=plan[idx];idx+=1
    if role in ['标题','重点','结尾']:
-    if not look:
+    if not look and r'\b1\fs' in line:
      line=line.replace('\\fn'+font+'\\b1',r'\fnSource Han Serif CN Heavy\b0')
      plan[idx-1][4]='Source Han Serif CN Heavy'
     coords=re.search(r'\\(?:move|pos)\(([^)]+)\)',line)[1].split(',')
@@ -68,8 +68,13 @@ def package(args,out,ass,plan):
   return '\n'.join(result)+'\n'
  def clean(s):return re.sub(r'[{}\\\r\n]','',s)[:12]
  title=clean(args.title or '精彩分享');sub=clean(args.subtitle or '本期看点')
+ def cover_face(subline,font,bold):
+  face=getattr(args,'cover_fonts',{}).get('注释' if subline else '标题')
+  if not face:return font,bold
+  return face['family'],face['weight'] if face['weight']!=400 else 0
  def txt(y,sz,s,b):
-  return fr'Dialogue: 5,0:00:00.00,0:00:00.03,M,,0,0,0,,{{\an4\pos(102,{y})\fnMicrosoft YaHei\b{b}\fs{min(sz,int(570/sum(0.55 if c.isascii() else 1 for c in s)))}\bord1\shad3\c&HFFFFFF&}}{s}'
+  font,b=cover_face(not b,'Microsoft YaHei',b)
+  return fr'Dialogue: 5,0:00:00.00,0:00:00.03,M,,0,0,0,,{{\an4\pos(102,{y})\fn{font}\b{b}\fs{min(sz,int(570/sum(0.55 if c.isascii() else 1 for c in s)))}\bord1\shad3\c&HFFFFFF&}}{s}'
  result.extend([txt(973,82,title,1),txt(1076,53,sub,0),r'Dialogue: 4,0:00:00.00,0:00:00.03,M,,0,0,0,,{\an7\pos(79,895)\p1\bord0\shad0\c&HFFFFFF&}m 0 0 l 64 0 64 14 14 14 14 116 0 116'])
  match=Path(args.srt).with_name('参考匹配.json')
  if match.is_file():
@@ -82,6 +87,7 @@ def package(args,out,ass,plan):
    size=min(st['subsize' if subline else 'size'],int(width/max(1,sum(.55 if c.isascii() else 1 for c in text))))
    color=st['subcolor' if subline else 'color'];color=color[4:]+color[2:4]+color[:2]
    bold=int(not subline and st['bold'])
+   font,bold=cover_face(subline,font,bold)
    result.append(fr'Dialogue: 5,0:00:00.00,0:00:00.03,M,,0,0,0,,{{\an{anchor}\pos({x},{y})\fn{font}\b{bold}\fs{size}\bord1\shad3\c&H{color}&}}{text}')
  dump(out/'包装来源.json',dict(cover=cfg,title=title,subtitle=sub,motion=motion))
  return '\n'.join(result)+'\n'

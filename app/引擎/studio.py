@@ -103,6 +103,11 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
    elif look['theme']=='温暖':font='Microsoft YaHei Light'
    if look['effect']=='静态':pos=fr'\pos({x},{y})'
   bold=0 if role=='注释' else 1
+  key=p['fonts'][role]
+  source=getattr(names,'sources',{}).get(key)
+  if source and not (p.get('look') or {}).get('explicitFont'):
+   font=names[key]
+   bold=source['weight'] if source['weight']!=400 else 0
   ass+=fr'Dialogue: 0,{stamp(a)},{stamp(b)},M,,0,0,0,,{{{pos}\fn{font}\b{bold}\fs{size}\c&H{col}&\fad(48,70)}}{txt}'+'\n'
   if role in ('重点','标题','结尾') and size>=85 and move!='vert' and (not look or look['effect']!='静态'):
    right=min(640,x+int(size*len(txt)*.42));left=max(80,2*x-right)
@@ -139,7 +144,7 @@ def render(args):
  if p.get('original_color') and Path(args.video).resolve()==ROOT/'客户/__BRAND__/clean.mp4':
   args.video='客户/__BRAND__/natural.mp4'
  names=inventory()
- missing=[k for k,v in names.items() if not v]
+ missing=[k for k in names if k not in names.sources]
  if args.strict and missing:raise ValueError('缺少字体 '+str(missing))
  rows=list(parse(args.srt))
  focusfile=Path(args.srt).with_name('重点.json')
@@ -149,6 +154,8 @@ def render(args):
  if lookfile.exists():
   look=read(lookfile)
   p=dict(p,look=look,gold=look['color'],scale=p['scale']*look['scale'])
+ from fonts import apply_faces,ROLES
+ checks=apply_faces(names,p.get('look') or {},rows,args.title or '',args.subtitle or '')
  ass,plan=design(rows,p,ref,names)
 
  out=Path('输出')/(client+'-'+time.strftime('%Y%m%d-%H%M%S')+'-'+str(time.time_ns()%100000))
@@ -158,8 +165,11 @@ def render(args):
   if args.draft and not re.fullmatch('[0-9a-f]{18}',Path(args.srt).parent.name):raise ValueError('无效任务')
   out=parent/args.delivery
  out.mkdir(parents=True)
+ if p.get('look',{}).get('typefaces'):
+  dump(out/'视觉设计.json',dict(fonts={r:names.sources.get(k,{}).get('label') or names[k] for r,k in ROLES.items()},changes=checks,why=p['look'].get('designWhy',''),effect=p['look']['effect'],color=p['look']['color']))
  if args.brand:
   import brand
+  args.cover_fonts={role:names.sources[k] for role,k in [('标题','咏宏体'),('注释','细体')] if k in names.sources}
   ass=brand.package(args,out,ass,plan)
  if args.brand:
   ass,changes=safe_titles(ass,plan)
