@@ -114,6 +114,7 @@ def codex_plan(job,prompt,image,report):
   report(39,f'连接中断，{5*n} 秒后重试，保留转写和候选图')
   time.sleep(5*n)
 
+import director
 import project_memory as pm
 from project_memory import recent_edits,OPENINGS
 
@@ -138,9 +139,9 @@ def shot_index(others,job):
  from io import BytesIO
  lengths={i:duration(p) for i,p in enumerate(others[:32],1)}
  times={i:[round(min(.35,d*.08),2)] for i,d in lengths.items()}
- for fraction in (.48,.76):
+ for fraction in (.25,.48,.76,.88):
   for i,d in sorted(lengths.items(),key=lambda x:-x[1]):
-   if sum(map(len,times.values()))>=32:break
+   if sum(map(len,times.values()))>=64:break
    if d*fraction-times[i][-1]>=1 and d*(1-fraction)>=1:times[i].append(round(d*fraction,2))
  board=Image.new('RGB',(600,170*((sum(map(len,times.values()))+4)//5)))
  valid={};n=0
@@ -149,6 +150,9 @@ def shot_index(others,job):
    try:
     data=run('-ss',str(start),'-i',others[i-1],'-frames:v','1','-vf','scale=116:142:force_original_aspect_ratio=increase,crop=116:142','-f','image2pipe','-vcodec','mjpeg','-',timeout=35)
     frame=Image.open(BytesIO(data))
+    # Reject near-black and blown-out samples before sending the contact sheet.
+    lum=np.asarray(frame.convert('L'))
+    if lum.std()<6 and (lum.mean()<12 or lum.mean()>246):continue
     x,y=n%5*120,n//5*170;board.paste(frame,(x,y))
     ImageDraw.Draw(board).text((x+5,y+144),f'{i} @ {start}s')
     valid.setdefault(i,[]).append(start);n+=1
@@ -255,6 +259,7 @@ def plan(folder,title,fs,job,report):
  if mode=='auto':
    prompt=prompt.replace('最后两张图依次是参考封面和本次主讲人候选表。','最后一张图是本次主讲人候选表。没有参考图，按品牌风格选择清晰自然、眼睛睁开且表情适合标题的画面，主副标题使用白色左对齐，放在下方蓝色渐变内。').replace('选最接近且清晰睁眼','选最佳且清晰睁眼')
  prompt+='\n根据口播主题在JSON顶层给出 mood，限温暖、商务、活力。封面只使用本次内容，不添加品牌标识或预设公司名。'
+ prompt+=director.GUIDE+'目标秒数（0表示不限）：'+str(director.target(brief))
  (job/'请求.txt').write_text(prompt,encoding='utf8')
  ans=job/'决策.txt'
  d=codex_plan(job,prompt,image,report)
@@ -281,6 +286,7 @@ def plan(folder,title,fs,job,report):
   w=2*round(1080*num('zoom',1,1.4,1)/2)
   run('-ss',str(style['time']),'-i',main,'-frames:v','1','-vf',f'scale={w}:{2*round(w*8/9)}:force_original_aspect_ratio=increase,crop=1080:1920',job/'封面人物.png')
   (job/'参考匹配.json').write_text(json.dumps(style,ensure_ascii=False),encoding='utf8')
+ selected,meta=director.direct(d,seg,brief,edit_mode in ("局部改稿","沿用结构"),job)
  cuts=[];used=set();ids=[];windows={};prev=prior('执行.json',{}) if same and edit_mode=='局部改稿' else {}
  previous={(a,z,b):prev.get('windows',{}).get(str(k),[0,0,min(3.5,z-a)]) for k,(a,z,_,b) in enumerate(prev.get('cuts',[])) if b}
  specs=d.get('windows',{})
@@ -288,16 +294,16 @@ def plan(folder,title,fs,job,report):
  no_insert=bool(re.search(r'(?:^|[，。；、,;\s])(?:本条|全程|这条)?(?:不要|不用|禁止|不加|不需要|取消|不)(?:任何|产品|辅助|全部)?插镜(?:$|[，。；、,;！\s])',effective))
  alternatives=d.get('equivalents',{});chosen=[]
  last_end=-100;elapsed=0
- for i,s,b in d['cuts']:
+ for i,s,b in selected:
   if type(i)!=int or i in used or not 0<=i<len(seg):continue
   used.add(i);ids.append(i);a,z,t=seg[i]
   pos=len(cuts);window=None
   if not no_insert and type(b)==int and b in points and z-a>=1.25 and (pos or d.get('opening')=='细节先行'):
-   if creative and str(i) not in specs and isinstance(alternatives,dict):
+   if meta is None and creative and str(i) not in specs and isinstance(alternatives,dict):
     b=choose_equivalent(b,alternatives.get(str(i)),points,history,chosen)
    window=shot_window(specs.get(str(i)),z-a,points[b],lengths[b],previous.get((a,z,b)))
    if window and not pos:window=[window[0],0,window[2]]
-  if window and elapsed+window[1]-last_end>=.8:
+  if window and director.match(meta,i,b,s,window) and elapsed+window[1]-last_end>=(1.6 if meta is not None else .8) and (meta is None or not chosen or chosen[-1]!=b or elapsed-last_end>=5):
    chosen.append(b)
    windows[str(pos)]=window;last_end=elapsed+window[1]+window[2]
   else:b=0
@@ -440,12 +446,15 @@ def make(folder,title,job,report):
    return Path(sp.check_output(cmd+flags,stderr=log,env={**os.environ,'PYTHONUTF8':'1'},creationflags=getattr(sp,'CREATE_NO_WINDOW',0)).decode().strip().splitlines()[-1])
  report(62,'正在合成封面和 4K 字幕')
  movie=build([])/'__BRAND__动态版.mp4'
+ report(85,'正在解码审片，核对声画时间、字幕与信息点')
+ director.review(job,movie,ff,cuts)
  cover=json.loads((job/'state.json').read_text(encoding='utf8')).get('mode')!='none' if (job/'state.json').exists() else True
  if cover:run('-i',movie,'-frames:v','1','-q:v','1',job/'封面.jpg')
  report(90,'正在打包剪映工程')
  draft=build(['--draft'])
  if not movie.is_file() or not (draft/'draft_content.json').exists():raise ValueError('未找到完整的交付文件')
  target=movie.parent if name else job
+ if name:shutil.copy2(job/"质量报告.txt",target/"质量报告.txt")
  if name and cover:shutil.copy2(job/'封面.jpg',target/'封面.jpg')
  shutil.make_archive(str(target/'剪映草稿'),'zip',draft.parent,draft.name)
  return movie.resolve(),(target/'剪映草稿.zip').resolve()

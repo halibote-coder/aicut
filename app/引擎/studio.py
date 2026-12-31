@@ -2,6 +2,34 @@ from learn import *
 from fonts import inventory
 import re,argparse
 def read(path):return json.loads(Path(path).read_text(encoding='utf-8-sig'))
+
+def safe_titles(ass,plan):
+ # ASS is authored in 720x1280. Bound both endpoints and maximum scale.
+ result=[];changes=[];idx=0
+ for line in ass.splitlines():
+  if line.startswith('Dialogue: 0,'):
+   event=plan[idx];idx+=1
+   pos=re.search(r'\\(move|pos)\(([^)]+)\)',line)
+   size=re.search(r'\\fs(\d+)',line)
+   if pos and size:
+    coords=pos[2].split(',')
+    rows=line.split('}',1)[1].split(r'\N')
+    scale=max([100]+[int(v) for v in re.findall(r'\\fsc[xy](\d+)',line)])/100
+    cols=max(1,max(map(len,rows)))
+    tilt=.29 if r'\frz' in line else 0
+    width=cols+tilt*len(rows);height=len(rows)*1.2+tilt*cols
+    fs=min(int(size[1]),int(min(628/width,1030/height)/scale)-2)
+    fs=max(1,fs)
+    dx=int((fs+2)*scale*width/2)+42;dy=int((fs+2)*scale*height/2)+5
+    for k in range(4 if pos[1]=='move' else 2):
+     lo,hi=(dx,720-dx) if k%2==0 else (70+dy,1120-dy)
+     coords[k]=str(max(lo,min(hi,int(coords[k]))))
+    new=line.replace(pos[0],chr(92)+pos[1]+'('+','.join(coords)+')').replace(size[0],r'\fs'+str(fs))
+    if new!=line:
+     changes.append(idx);event[6]=fs;line=new
+  result.append(line)
+ return '\n'.join(result)+'\n',changes
+
 def profile(client,version=None):
  if version==0:return 0,read('模板/电影金.json')
  d=db()
@@ -133,6 +161,9 @@ def render(args):
  if args.brand:
   import brand
   ass=brand.package(args,out,ass,plan)
+ if args.brand:
+  ass,changes=safe_titles(ass,plan)
+  dump(out/'安全区.json',changes)
  (out/'titles.ass').write_text(ass,encoding='utf8')
  dump(out/'分镜.json',dict(client=client,revision=rev,params=p,reference=ref,missing=missing,events=plan))
  print(out,flush=True)

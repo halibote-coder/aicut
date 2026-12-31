@@ -245,9 +245,10 @@ class H(BaseHTTPRequestHandler):
   if u.path=='/':return self.send((W/'index.html').read_bytes().replace(b'__TOKEN__',token.encode()),200,'text/html')
   if u.path=='/jobs':
    items=job_list()
-   return self.send([{**{k:j[k] for k in ['id','title','pct','msg','position']},'canRetry':j['pct']==-1 and bool(j.get('inputs')),'mode':j.get('mode','reference' if (tasks/j['id']/'参考封面.jpg').exists() else 'auto'),'hasVideo':Path(j.get('video','')).is_file(),'hasDraft':Path(j.get('draft','')).is_file(),'taskNo':j.get('taskNo',''),'version':j.get('version',1),'parent':j.get('parent',''),'reference':(tasks/j['id']/'参考封面.jpg').is_file(),'linked':bool(j.get('folder') and Path(j['folder']).is_dir()),'cover':(tasks/j['id']/'封面.jpg').is_file(),'ready':all(Path(j.get(k,'')).is_file() for k in ['video','draft'])} for j in items])
+   return self.send([{**{k:j[k] for k in ['id','title','pct','msg','position']},'canRetry':j['pct']==-1 and bool(j.get('inputs')),'mode':j.get('mode','reference' if (tasks/j['id']/'参考封面.jpg').exists() else 'auto'),'hasVideo':Path(j.get('video','')).is_file(),'hasDraft':Path(j.get('draft','')).is_file(),'taskNo':j.get('taskNo',''),'version':j.get('version',1),'parent':j.get('parent',''),'reference':(tasks/j['id']/'参考封面.jpg').is_file(),'linked':bool(j.get('folder') and Path(j['folder']).is_dir()),'quality':(tasks/j['id']/'质量报告.txt').is_file(),'cover':(tasks/j['id']/'封面.jpg').is_file(),'ready':all(Path(j.get(k,'')).is_file() for k in ['video','draft'])} for j in items])
   try:
    _,key,kind=u.path.split('/')
+   if key in jobs and kind=='quality':return self.send((tasks/key/'质量报告.txt').read_bytes(),200,'text/plain')
    if key in jobs and kind=='diagnostic' and jobs[key]['pct']<0:
     job=tasks/key
     files={f.name:f.stat().st_size for f in job.iterdir() if f.name in ['请求.txt','语音.json','人物候选.jpg','素材索引.jpg','决策.txt','events.jsonl','codex.log']}
