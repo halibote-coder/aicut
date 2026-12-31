@@ -28,7 +28,7 @@ main{max-width:1230px}.grid{align-items:start}.right .stage{min-height:475px}.fi
 #fontCards small{color:#587167;font-size:12px}
 </style>
 <main style="padding-top:26px">
-<div class=grid><section><div class=row style="flex-wrap:wrap"><h2>新建作品</h2><label style="font-size:12px" title="关闭后清空待上传的诊断记录"><input id="yzDiag" type="checkbox" style="width:auto;height:auto" __DIAG__> 自动上报诊断</label><button class=help onclick="post('logout').then(()=>location.replace('/')).catch(e=>alert(e.message))">退出登录</button><div class=row style="margin-left:auto;gap:8px"><button type=button class=help title="重新加载页面，未提交的填写内容会清空，后台制作不受影响" onclick="location.reload()">刷新页面</button><button type=button class=help id=fontOpen>字体管理</button><button class=help onclick="document.querySelector('dialog').showModal()">使用说明</button></div></div>
+<div class=grid><section><div class=row style="flex-wrap:wrap"><h2>新建作品</h2><button class=help onclick="post('logout').then(()=>location.replace('/')).catch(e=>alert(e.message))">退出登录</button><div class=row style="margin-left:auto;gap:8px"><button type=button class=help title="重新加载页面，未提交的填写内容会清空，后台制作不受影响" onclick="location.reload()">刷新页面</button><button type=button class=help id=fontOpen>字体管理</button><button class=help onclick="document.querySelector('dialog').showModal()">使用说明</button></div></div>
 <div hidden id=envPanel style="margin:12px 0;padding:12px;background:#eff6f1;border-radius:12px">
 <div class=row style="gap:8px;flex-wrap:wrap"><span role=status id=envMsg>正在检测 Codex CLI…</span><button class=help id=envCheck>重新检测</button></div>
 <div hidden id=installSteps style="margin:10px 0"><div style="background:#d6e6dd;border-radius:8px;overflow:hidden"><div id=installFill style="height:6px;background:#127055;transition:width .3s"></div></div><small id=installTime aria-live=polite></small></div>
@@ -78,12 +78,65 @@ main{max-width:1230px}.grid{align-items:start}.right .stage{min-height:475px}.fi
 <p>应用于新制作的作品。缺字时自动尝试其他字体，并在审片报告里记录。</p>
 <div class=row><button type=button id=fontReset class=help>恢复自由搭配</button><button type=button id=fontSave class=fontBtn>保存设置</button></div>
 </dialog>
+<style>
+#yzSupport{position:fixed;right:20px;bottom:18px;z-index:120;font:14px/1.55 "Microsoft YaHei",sans-serif;color:#17392e}
+#yzSupport button{display:inline-flex;align-items:center;justify-content:center;gap:7px;font:inherit;width:auto;height:auto;min-width:0;margin:0;letter-spacing:0;cursor:pointer;box-shadow:none;border:0;background:transparent;color:inherit;padding:6px}
+#yzSupport #yzHelp,#yzSupport #yzUpload{background:#125942;color:white;padding:10px 16px;border-radius:24px;box-shadow:0 4px 16px #052b2526}
+#yzSupport #yzHelp:hover,#yzSupport #yzUpload:hover{background:#0c4835}
+#yzSupport #yzPanel{position:absolute;right:0;bottom:56px;width:min(328px,calc(100vw - 40px));max-height:calc(100vh - 104px);overflow:auto;box-sizing:border-box;padding:18px;background:white;border:1px solid #d6e5de;border-radius:18px;box-shadow:0 12px 54px #12392824;text-align:left}
+#yzPanel[hidden]{display:none!important}
+#yzPanel strong{font-size:17px}
+#yzPanel p{margin:9px 0;color:#526961;font-size:13px;white-space:normal}
+#yzPanel select{display:block;width:100%;border:1px solid #ccdcd4;border-radius:9px;padding:10px;background:white;color:#17392e;margin:10px 0 14px;font:inherit}
+#yzSupport #yzUpload{width:100%;border-radius:10px;box-sizing:border-box}
+#yzSupport button:disabled{opacity:.58;cursor:wait}
+#yzSupport #yzAuto{font-size:12px;text-decoration:underline;color:#526961;padding:0}
+#yzSupport #yzResult{color:#0a6947;font-size:13px}
+#yzSupport #yzResult:empty{display:none}
+#yzSupport #yzClose{font-size:21px;line-height:1}
+</style>
+<div id="yzSupport">
+<div id="yzPanel" hidden role="region" aria-label="问题反馈">
+<div style="display:flex;align-items:center;justify-content:space-between"><strong>遇到问题了？</strong><button type="button" id="yzClose" aria-label="关闭反馈">×</button></div>
+<p>选择出问题的环节，上传本次反馈和最近的错误信息，方便我们排查。</p>
+<select aria-label="问题环节" id="yzKind"><option value="operation">其他操作</option><option value="input">素材导入</option><option value="speech">语音识别</option><option value="plan">剪辑方案与封面</option><option value="cut">视频剪辑</option><option value="audio">音频处理</option><option value="render">字幕与视频合成</option><option value="draft">剪映草稿</option><option value="page">界面异常</option></select>
+<button type="button" id="yzUpload">上传问题反馈</button>
+<p role="status" id="yzResult"></p>
+<details style="margin-top:12px;border-top:1px solid #e6eee9;padding-top:10px"><summary style="cursor:pointer;font-size:12px;color:#526961">诊断与隐私</summary>
+<p>诊断记录关联当前账号，包含任务结果、版本、系统、显卡品牌、错误类型和代码位置。不上传素材、文案、密码或文件路径。自动上报支持离线补传，关闭会清空待传记录。</p>
+<button type="button" id="yzAuto" data-state="__DIAG__"></button></details>
+</div>
+<button type="button" id="yzHelp" aria-controls="yzPanel" aria-expanded="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M20 15a4 4 0 0 1-4 4H9l-5 3v-6a4 4 0 0 1-1-3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v6z"/><path d="M12 7v5m0 2v2"/></svg>问题反馈</button>
+</div>
+
 <script>
 let lastDiagnostic=0;
 function reportUI(){if(Date.now()-lastDiagnostic>30000){lastDiagnostic=Date.now();post('ui-error').catch(()=>{})}}
 window.addEventListener('error',reportUI);window.addEventListener('unhandledrejection',reportUI);
-document.querySelector('#yzDiag').onchange=async function(){try{await post('diagnostics',{enabled:this.checked})}catch{this.checked=!this.checked;alert('诊断设置保存失败')}}
 const $=s=>document.querySelector(s),post=async(k,x={})=>{let r=await fetch('/'+k,{method:'POST',headers:{'X-Studio':'__TOKEN__'},body:JSON.stringify(x)}),d=await r.json();if(!r.ok)throw Error(d.error);return d}
+;(()=>{
+ const el=id=>document.getElementById('yz'+id), panel=el('Panel'),help=el('Help'),upload=el('Upload'),result=el('Result'),auto=el('Auto')
+ function open(on){panel.hidden=!on;help.setAttribute('aria-expanded',String(on));(on?el('Kind'):help).focus()}
+ help.onclick=()=>open(panel.hidden)
+ el('Close').onclick=()=>open(false)
+ document.addEventListener('keydown',e=>{if(!panel.hidden&&e.key==='Escape')open(false)})
+ let enabled=auto.dataset.state==='checked'
+ function label(){auto.textContent=enabled?'关闭后台自动上报':'开启后台自动上报'}
+ label()
+ auto.onclick=async()=>{
+  auto.disabled=true
+  try{await post('diagnostics',{enabled:!enabled});enabled=!enabled;label();result.textContent=enabled?'后台自动上报已开启':'已关闭，仅在你点击上传时发送反馈'}
+  catch{result.textContent='设置保存失败，请重试'}
+  finally{auto.disabled=false}
+ }
+ upload.onclick=async()=>{
+  upload.disabled=true;result.textContent='正在上传…'
+  try{const r=await post('feedback',{op:el('Kind').value});result.textContent=r.ok?'已收到反馈，谢谢！':'上传失败，请检查网络或重新登录后重试'}
+  catch{result.textContent='上传失败，请稍后重试'}
+  finally{upload.disabled=false}
+ }
+})()
+
 ;(()=>{
  const panel=$('#fontPanel'),fields=$('#fontFields'),status=$('#fontStatus')
  const values=()=>Object.fromEntries([...fields.querySelectorAll('select')].map(el=>[el.name,el.value]))

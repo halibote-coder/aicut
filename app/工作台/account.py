@@ -59,7 +59,6 @@ def handle(handler,data):
         except Exception:
             return handler.send({'error':'暂时无法连接账号服务，请检查网络后重试'},503)
         try:
-            if 'diagnostics' in data:diagnostics.configure(data['diagnostics'] is True)
             diagnostics.login(data['email'],ticket)
         except Exception:diagnostics.login()
         key=secrets.token_urlsafe(32)

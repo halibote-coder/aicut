@@ -9,6 +9,7 @@ lock=threading.RLock()
 wake=threading.Event()
 owner=token=''
 active=False
+recent=pending=None
 gpu='unknown'
 def enabled():return not (root/'disabled').exists()
 def configure(on):
@@ -20,8 +21,9 @@ def configure(on):
             for f in root.glob('*.json'):f.unlink(missing_ok=True)
         wake.set()
 def login(email='',ticket=''):
-    global owner,token,active
+    global owner,token,active,recent,pending
     with lock:
+        recent=pending=None
         owner=hashlib.sha256(email.strip().lower().encode()).hexdigest() if email else ''
         token=ticket or ''
         if token and not active:
@@ -31,10 +33,10 @@ def login(email='',ticket=''):
 def stage(n):
     return next(s for k,s in [(90,'draft'),(85,'review'),(62,'render'),(55,'audio'),(48,'cut'),(32,'plan'),(21,'match'),(12,'speech'),(0,'input')] if n>=k)
 def record(kind,op,exc=None,user=None):
+    global recent,pending
     try:
         with lock:
-            if not owner or user not in (None,owner) or not enabled():return
-            root.mkdir(exist_ok=True)
+            if not owner or user not in (None,owner):return
             frames=[]
             if exc:
                 for f in traceback.extract_tb(exc.__traceback__)[-8:]:
@@ -49,6 +51,11 @@ def record(kind,op,exc=None,user=None):
             code=getattr(exc,'returncode',None) or getattr(exc,'winerror',None) or getattr(exc,'errno',0)
             eid=secrets.token_hex(16)
             data=dict(id=eid,ts=int(time.time()),v=version,kind=kind,op=op,reason=reason,code=int(code or 0),trace='|'.join(frames)[:480],os=platform.version(),gpu=gpu)
+            if kind!='ok':
+                recent=data
+                pending=None
+            if not enabled():return
+            root.mkdir(exist_ok=True)
             dest=root/(owner+'-'+eid+'.json')
             temp=dest.with_suffix('.tmp')
             temp.write_text(json.dumps(data),encoding='ascii');temp.replace(dest)
@@ -92,3 +99,26 @@ def worker():
                 except Exception:pass
             flush()
         except Exception:time.sleep(15)
+
+def feedback(op):
+    global pending
+    with lock:
+        if not token or op not in ('operation','input','speech','plan','cut','audio','render','draft','page'):
+            return False
+        ticket=token
+        if not pending or pending['op']!=op:
+            detail=''
+            if recent and time.time()-recent['ts']<1800:
+                detail=(recent['op']+':'+recent['reason']+'|'+recent['trace'])[:480]
+            pending=dict(id=secrets.token_hex(16),ts=int(time.time()),v=version,kind='error',op=op,
+                         reason='UserFeedback',code=recent['code'] if detail else 0,trace=detail,
+                         os=platform.version(),gpu=gpu)
+        item=pending
+    try:
+        req=Request('https://www.gdznai.com/yingzhi-report.php',json.dumps([item]).encode(),{'Content-Type':'application/json','X-YZ-Ticket':ticket})
+        with urlopen(req,timeout=8) as r:
+            if r.url!=req.full_url or item['id'] not in json.loads(r.read(2048)):return False
+        with lock:
+            if pending is item:pending=None
+        return True
+    except Exception:return False

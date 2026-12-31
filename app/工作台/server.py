@@ -316,6 +316,7 @@ class H(BaseHTTPRequestHandler):
    data=json.loads(self.rfile.read(min(12000000,int(self.headers['Content-Length']))))
    if self.path in ('/register','/login','/logout'):return account.handle(self,data)
    if not account.logged_in(self):return self.send({'error':'请重新登录'},401)
+   if self.path=='/feedback':return self.send({'ok':diagnostics.feedback(data.get('op'))})
    if self.path=='/diagnostics':
     diagnostics.configure(data.get('enabled') is True)
     return self.send({'ok':True})
