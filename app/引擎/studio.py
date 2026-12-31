@@ -79,11 +79,22 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
  if p.get('look'):base=max(730,min(934,base+p['look']['offset']))
  gap=max(1.25,min(4,ref['shot']*.7))/p['pace'];last=-10
  plan=[]
+ layout=(p.get('look') or {}).get('layout','居中')
  def add(a,b,txt,x,y,size,role,move='up',gold=False):
   nonlocal ass
   txt=txt.replace('{','').replace('}','').replace('\\','')
   font=names.get(p['fonts'][role]) or ('KaiTi' if role=='结尾' else 'SimSun' if role=='重点' else 'Microsoft YaHei')
-  size=int(min(size*p['scale'],(2*min(x,720-x)-32)/max(1,len(txt))))
+  weight=size*p['scale']
+  if layout in ('左栏','右栏','错层'):
+   accent=role in ('标题','重点','结尾')
+   size=max(10,min(int(weight),(550 if accent else 574)//max(1,len(txt))-2))
+   half=(size+2)*len(txt)//2
+   if layout=='左栏':x=68+half
+   elif layout=='右栏':x=652-half
+   elif role=='注释':x=76+half
+   elif accent:x=644-half
+   else:x=360
+  else:size=int(min(weight,(2*min(x,720-x)-32)/max(1,len(txt))))
   col=p['gold'][4:]+p['gold'][2:4]+p['gold'][:2] if gold else 'F9FCFF'
   rule=p.get('rules',{}).get(txt.replace(r'\N','\n'))
   if rule:
@@ -118,16 +129,19 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
   focus=next((word for word in p.get('focus',[]) if word in s),None)
   if focus and b-a>=.65 and a-last>=1.2:
    before,_,after=s.partition(focus)
-   if before:add(a,b,before,360,base-154,48,'注释')
+   if len(before)==1:focus=before+focus;before=''
+   if len(after)==1:focus+=after;after=''
+   if before:add(a,b,before,360,base-165,48,'注释')
    add(a+.09,b,focus,360,base-32,108,'结尾' if i==len(rows)-1 else '重点','pop',True)
-   if after:add(a,b,after,360,base+73,48,'正文')
+   if after:add(a,b,after,360,base+110,48,'正文')
    last=a
   elif re.fullmatch(r'(告别了|迎来了|在)?20\d\d',s):
-   if s[:-4]:add(a,b,s[:-4],245,base-158,59,'注释')
-   add(a+.1,b,s[-4:],375,base-25,151,'标题','slide' if i else 'turn',i!=0)
+   if len(s[:-4])>=2:add(a,b,s[:-4],245,base-180,59,'注释')
+   add(a+.1,b,s if len(s)==5 else s[-4:],375,base-25,151,'标题','slide' if i else 'turn',i!=0)
   elif k and a-last>=gap and b-a>.75:
    last=a;pre=s[:-len(k)]
-   if pre:add(a,b,pre,305,base-130,50,'注释')
+   if len(pre)==1:k=pre+k;pre=''
+   if pre:add(a,b,pre,305,base-162,50,'注释')
    add(a+(.16 if pre else 0),b,k,360,base-22,105,'结尾' if i==len(rows)-1 else '重点','slide' if pre else 'pop',True)
   else:
    if len(s)>13:

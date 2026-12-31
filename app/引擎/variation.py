@@ -20,8 +20,8 @@ def choose(job,brief,title,decision,previous,fontcfg=None,request=None):
  if not previous and not re.search('忽略历史|恢复默认|重新随机|不参考历史|沿用原|保持原',brief):
   for p,r,same in related(job):
    look=read(p/'风格.json')
-   if look:looks.append(look)
-   if len(looks)==2:break
+   if look:looks.append({'layout':'居中',**look})
+   if len(looks)==5:break
  last=dict(looks[0],previous=looks[1] if len(looks)>1 else {}) if looks else {}
  def pick(items,k):
   recent=[last.get(k),last.get('previous',{}).get(k)]
@@ -44,11 +44,31 @@ def choose(job,brief,title,decision,previous,fontcfg=None,request=None):
     tint=next(c for c in [color,'FFFFFF','92DBFF'] if c!=tint)
    if not re.search('静态|动效|动画|特效|淡入|渐显|弹入|弹跳|滑入|平移|放大',brief):
     effect=next(e for e in effects if e!=effect)
+ layouts=['左栏','右栏','错层','居中']
+ layout=next((k for k in layouts if k in brief),None)
+ if not layout:
+  layout=old.get('layout') or (visual.get('layout') if visual.get('layout') in layouts else None)
+  if not layout or (not previous and layout==last.get('layout')):
+   layout=pick(layouts,'layout')
+ if not previous and looks:
+  # Respect explicit track choices and silence before scoring combinations.
+  music_choices=[music] if music<0 or re.search('钢琴|吉他|电子|马林巴|保持配乐|沿用配乐|固定音乐',brief) else [music]+[i for i in range(4) if i!=music]
+  fx_choices=[fx] if fx<0 or re.search('指定音效|沿用音效|固定音效',brief) else [fx]+[i for i in range(5) if i!=fx]
+  def cost(pair):
+   m,f=pair
+   penalty=3*(m!=music)+2*(f!=fx)
+   for i,h in enumerate(looks):
+    wm=m==h.get('music');wf=f==h.get('fx')
+    penalty+=(12*wm*wf+6*wm+5*wf)/(i+1)
+   return penalty
+  music,fx=min(((m,f) for m in music_choices for f in fx_choices),key=cost)
+ if previous and not re.search('音乐|配乐|BGM|纯人声',brief,re.I):music=old.get('music',music)
+ if previous and not re.search('音效|纯人声',brief):fx=old.get('fx',fx)
  rows=json.loads(data('layout.json'))
  matches=[(i,t) for i,(fonts,motions,positions) in enumerate(rows) for n,t in motions if n==effect and 100<=t<=600]
  idx,dur=rng.choice(matches or [(None,200)])
  if old.get('effect')==effect:idx,dur=old['preset'],old['duration']
- look=dict(theme=theme,music=music,fx=fx,font=face,color=tint,effect=effect,preset=idx,duration=dur,scale=value('scale',{'活力':1.06,'商务':1,'温暖':.94}[theme],[('小字|字幕小',.85),('大字|字幕大',1.12)]))
+ look=dict(layout=layout,theme=theme,music=music,fx=fx,font=face,color=tint,effect=effect,preset=idx,duration=dur,scale=value('scale',{'活力':1.06,'商务':1,'温暖':.94}[theme],[('小字|字幕小',.85),('大字|字幕大',1.12)]))
  positions=rows[idx][2] if idx is not None else []
  look['offset']=int(max(-64,min(64,-640*positions[0][1]))) if positions else 0
  look['sourceFonts']=rows[idx][0] if idx is not None else []

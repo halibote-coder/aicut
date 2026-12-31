@@ -51,7 +51,11 @@ def package(args,out,ass,plan):
     if look:
      effect=look['effect'];dur=min(look['duration'],max(80,int((b-a)*520)))
      fx=fr'\pos({x},{y})'
-     if effect=='向右露出':fx=fr'\move({x-86},{y},{x},{y},0,{dur})\fad(65,65)'
+     if effect=='向右露出':
+      margin=44+(size+2)*len(text)//2
+      start=max(margin,x-86)
+      if x-start<28:fx=fr'\pos({x},{y})\fscx82\fscy82\t(0,{dur},\fscx100\fscy100)\fad(60,65)'
+      else:fx=fr'\move({start},{y},{x},{y},0,{dur})\fad(65,65)'
      elif effect=='渐显':fx+=fr'\fad({dur},65)'
      elif effect!='静态':
       scale={'弹入':72,'放大':82,'生长':92}.get(effect,124)

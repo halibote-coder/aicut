@@ -243,7 +243,7 @@ def candidates(job,brief,title):
   for other,_,_ in related(job):
    history=read(other/'风格.json')
    past=history.get('typefaces',{})
-   if history and len(styles)<3:styles.append({k:history.get(k) for k in ('theme','color','effect','offset','fx')})
+   if history and len(styles)<3:styles.append({k:history.get(k) for k in ('theme','color','effect','offset','fx','layout','music')})
    if past:recent.append({r:v['id'] for r,v in past.items() if isinstance(v,dict) and 'id' in v})
    if len(recent)>=3:break
  allowed=cfg['preferred'] if cfg['mode']=='preferred' else allfaces

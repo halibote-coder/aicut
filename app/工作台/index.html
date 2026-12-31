@@ -44,7 +44,7 @@ main{max-width:1230px}.grid{align-items:start}.right .stage{min-height:475px}.fi
 <input hidden type=file id="ref" accept="image/jpeg,image/png,image/webp"><img hidden id="refPreview" style="display:block;max-height:130px;margin-top:8px;border-radius:8px"><button hidden id="refClear" class=help>移除</button>
 </div><div id=saveDefault><label><input type=checkbox id=remember style="width:auto;height:auto"> 仅为识别到的客户记住此参考图</label></div></div><p class=coverNote id="refTip"></p><label class=field for=title id=titleLabel>封面标题</label><div class=title><input id=title maxlength=12 placeholder="例如，新年计划"><small id=num>0 / 12</small></div>
 
-<label class=field for=brief>剪辑要求 <small>选填</small></label><textarea id=brief maxlength=500 rows=3 placeholder="例如，保留开场和祝福，讲到产品时插入特写，重点突出交付能力。" style="width:100%;box-sizing:border-box;resize:vertical;padding:12px;border:1px solid #d6e1da;border-radius:12px;font:inherit"></textarea>
+<label class=field for=brief>剪辑要求 <small>选填</small></label><small>术语纠正可写「术语：原词→正确词」，加「仅本次」可不记忆。</small><textarea id=brief maxlength=500 rows=3 placeholder="例如，保留开场和祝福。术语：原词→正确词。" style="width:100%;box-sizing:border-box;resize:vertical;padding:12px;border:1px solid #d6e1da;border-radius:12px;font:inherit"></textarea>
 <div id=error role=alert></div><button id=go class=primary>开始制作</button>
 <footer><span class=green>本机渲染</span> · 转写、客户记忆、要求及候选图交给 Codex</footer></section>
 <section class=right><div class=row><h2>成片预览</h2><span class=tag id=state>示例成片</span></div>

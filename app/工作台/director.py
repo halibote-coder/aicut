@@ -1,4 +1,4 @@
-import json,re
+import json,re,craft
 
 
 GUIDE="""
@@ -26,18 +26,29 @@ def direct(d,seg,brief,locked,job):
   if valid(i):cuts.setdefault(i,[i,str(s),b])
  fixes=[];warnings=[];goal=target(brief)
  if not verified:warnings.append('缺少导演标注，请人工复核选片与插镜')
- facts=[]
+ facts=[];cross=[];proofs={}
+ caption_rows=[(i,v[1]) for i,v in cuts.items()]
  for v in rows('facts'):
   if not isinstance(v,list) or len(v)!=2 or not valid(v[0]) or not isinstance(v[1],str) or not norm(v[1]):
    warnings.append('信息点格式无效，请核对导演清单');continue
   i,key=v
-  if norm(key) in norm(seg[i][2]) or (i in cuts and norm(key) in norm(cuts[i][1])):
-   facts.append((i,key))
-  else:warnings.append(f'原句 {i} 的「{key}」与转写、校正字幕均不匹配')
+  exact=craft.entails(key,seg[i][2]) or (i in cuts and craft.entails(key,cuts[i][1]))
+  if not exact:
+   proof=craft.evidence(meta,i,key,caption_rows)
+   near=[(j,seg[j][2]) for j in range(max(0,i-4),min(len(seg),i+5))]
+   if proof:proofs[key]=proof
+   elif not any(craft.entails(key,s) for r in (caption_rows,near) for s in craft.windows(r,i)):
+    warnings.append(f'原句 {i} 的「{key}」缺少相邻原话证据');continue
+   cross.append(key)
+  facts.append((i,key))
  beats=meta.get('beats',{})
  if not isinstance(beats,dict):beats={}
  def covered(key,skip=None):
-  return any(i!=skip and (norm(key) in norm(seg[i][2]) or norm(key) in norm(cuts[i][1])) for i in cuts)
+  phrase=proofs.get(key,key)
+  for rows in ([(j,cuts[j][1]) for j in cuts if j!=skip],[(j,seg[j][2]) for j in cuts if j!=skip]):
+   if any(craft.entails(phrase,s) for _,s in rows):return True
+   if key in cross and any(craft.entails(phrase,s) for s in craft.windows(rows)):return True
+  return False
  if cuts and not locked:
   for g in rows('takes'):
    if not isinstance(g,list) or not g or not valid(g[0]) or g[0] not in cuts:continue
@@ -49,6 +60,7 @@ def direct(d,seg,brief,locked,job):
      del cuts[i];fixes.append(f'保留录次 {winner}，移除重复 {i}')
   for i,key in facts:
    if not covered(key):
+    if key in cross:continue
     order=list(cuts)
     if order!=sorted(order):warnings.append(f'重排后请核对原句 {i} 的「{key}」');continue
     cuts[i]=[i,seg[i][2],0];cuts=dict(sorted(cuts.items()))
@@ -61,7 +73,7 @@ def direct(d,seg,brief,locked,job):
  missing=[key for i,key in facts if not covered(key)]
  if not facts:warnings.append('未取得有效信息点清单')
  if missing:warnings.append('未覆盖：'+'、'.join(missing))
- (job/'导演复核.json').write_text(json.dumps(dict(target=goal,requested={str(i):b for i,s,b in cuts.values() if b},facts=facts,beats=beats,fixes=fixes,warnings=warnings,ids=list(cuts)),ensure_ascii=False),encoding='utf8')
+ (job/'导演复核.json').write_text(json.dumps(dict(cross=cross,proofs=proofs,target=goal,requested={str(i):b for i,s,b in cuts.values() if b},facts=facts,beats=beats,fixes=fixes,warnings=warnings,ids=list(cuts)),ensure_ascii=False),encoding='utf8')
  return list(cuts.values()),meta if verified and not locked else None
 
 def match(meta,i,b,s,window):
@@ -108,7 +120,7 @@ def review(job,movie,ff,rendered=None):
  for pos,i in enumerate(data['ids']):
   if str(i) in data.get('requested',{}) and not cuts[pos][3]:
    fixes.append(f'原句 {i} 已撤下插镜，保留人物（匹配、节奏或用户限制）')
- lines=['映织 1.0.30 · 成片质量报告',f'预计 {duration:.2f} 秒，目标 {target or "不限"}','字幕安全区按 ASS 动效范围估算（720×1280）']
+ lines=['映织 1.0.31 · 成片质量报告',f'预计 {duration:.2f} 秒，目标 {target or "不限"}','字幕安全区按 ASS 动效范围估算（720×1280）']
  style=movie.parent/'视觉设计.json'
  if style.is_file():
   visual=read(style)
@@ -116,9 +128,17 @@ def review(job,movie,ff,rendered=None):
   if visual['why']:lines.append('设计建议：'+visual['why'])
   for change in visual['changes']:
    (warnings if '请检查' in change else fixes).append(change)
- captions=norm(''.join(block.split(chr(10),2)[-1] for block in (job/'字幕.srt').read_text(encoding='utf8').split(chr(10)*2)))
+ caption_text=''.join(block.split(chr(10),2)[-1].strip() for block in (job/'字幕.srt').read_text(encoding='utf8').split(chr(10)*2))
+ lines.append('跨句或同义复核 '+str(len(data.get('cross',[])))+' 项。'+ '、'.join(data.get('cross',[])))
+ look=read(job/'风格.json') if (job/'风格.json').exists() else {}
+ lines.append(f"排版 {look.get('layout','居中')} · 人物运镜 {len(execution.get('camera',{}))} 处 · 配乐 {look.get('music','—')} · 音效组 {look.get('fx','—')}")
+ ass_file=movie.parent/'titles.ass'
+ if ass_file.exists():
+  singles=[x.split('}',1)[-1] for x in ass_file.read_text(encoding='utf8').splitlines() if x.startswith('Dialogue: 0,') and len(x.split('}',1)[-1])==1]
+  if singles:warnings.append('请复核单字字幕：'+'、'.join(singles))
  for i,key in data['facts']:
-  if norm(key) not in captions:warnings.append(f'原句 {i} 的「{key}」未在字幕中找到，请核对校字')
+  phrase=data.get('proofs',{}).get(key,key)
+  if not craft.entails(phrase,caption_text):warnings.append(f'原句 {i} 的「{key}」未在字幕中找到，请核对校字')
  lines.append('信息点：'+'、'.join(k for i,k in data['facts']))
  for pos,(a,z,s,b) in enumerate(cuts):
   if b:
