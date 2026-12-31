@@ -1,4 +1,5 @@
 from make import *
+import account
 from http.server import BaseHTTPRequestHandler,ThreadingHTTPServer
 from threading import Thread,Lock
 import secrets,webbrowser,traceback
@@ -236,13 +237,21 @@ class H(BaseHTTPRequestHandler):
  def log_message(self,*a):pass
  def send(self,v,status=200,typ='application/json'):
   data=v if isinstance(v,bytes) else json.dumps(v,ensure_ascii=False).encode()
-  self.send_response(status);self.send_header('Cache-Control','no-store');self.send_header('Content-Type',typ+';charset=utf-8');self.send_header('Content-Length',str(len(data)));self.send_header('X-Frame-Options','DENY');self.end_headers();self.wfile.write(data)
+  self.send_response(status)
+  if hasattr(self,'cookie'):self.send_header('Set-Cookie',self.cookie)
+  self.send_header('Cache-Control','no-store');self.send_header('Content-Type',typ+';charset=utf-8');self.send_header('Content-Length',str(len(data)));self.send_header('X-Frame-Options','DENY');self.end_headers();self.wfile.write(data)
  def do_GET(self):
   global last
   last=time.monotonic()
   if self.headers.get('Host')!=host:return self.send_error(403)
   u=urlparse(self.path)
-  if u.path=='/':return self.send((W/'index.html').read_bytes().replace(b'__TOKEN__',token.encode()),200,'text/html')
+  if u.path=='/alive':return self.send({})
+  signed=account.logged_in(self)
+  if u.path in ('/','/register','/login'):return self.send((W/('index.html' if signed else 'login.html')).read_bytes().replace(b'__TOKEN__',token.encode()),200,'text/html')
+  if not signed:
+   if u.path=='/jobs':return self.send([])  # Legacy launcher health check
+   return self.send({'error':'请先登录'},401)
+  if u.path=='/session':return self.send({'ok':True})
   if u.path=='/jobs':
    items=job_list()
    return self.send([{**{k:j[k] for k in ['id','title','pct','msg','position']},'canRetry':j['pct']==-1 and bool(j.get('inputs')),'mode':j.get('mode','reference' if (tasks/j['id']/'参考封面.jpg').exists() else 'auto'),'hasVideo':Path(j.get('video','')).is_file(),'hasDraft':Path(j.get('draft','')).is_file(),'taskNo':j.get('taskNo',''),'version':j.get('version',1),'parent':j.get('parent',''),'reference':(tasks/j['id']/'参考封面.jpg').is_file(),'linked':bool(j.get('folder') and Path(j['folder']).is_dir()),'quality':(tasks/j['id']/'质量报告.txt').is_file(),'cover':(tasks/j['id']/'封面.jpg').is_file(),'ready':all(Path(j.get(k,'')).is_file() for k in ['video','draft'])} for j in items])
@@ -269,7 +278,7 @@ class H(BaseHTTPRequestHandler):
   start,end=0,size-1;rg=re.fullmatch(r'bytes=(\d+)-(\d*)',self.headers.get('Range',''))
   if rg:start=int(rg[1]);end=min(end,int(rg[2] or end))
   if start>end:return self.send_error(416)
-  self.send_response(206 if rg else 200);self.send_header('Accept-Ranges','bytes')
+  self.send_response(206 if rg else 200);self.send_header('Cache-Control','no-store');self.send_header('Accept-Ranges','bytes')
   if rg:self.send_header('Content-Range',f'bytes {start}-{end}/{size}')
   ext='jpg' if kind=='cover' else 'mp4' if kind=='video' else 'zip'
   self.send_header('Content-Type','image/jpeg' if kind=='cover' else 'video/mp4' if kind=='video' else 'application/zip')
@@ -287,6 +296,8 @@ class H(BaseHTTPRequestHandler):
   if self.headers.get('Host')!=host or self.headers.get('X-Studio')!=token or self.headers.get('Origin')!='http://'+host:return self.send_error(403)
   try:
    data=json.loads(self.rfile.read(min(12000000,int(self.headers['Content-Length']))))
+   if self.path in ('/register','/login','/logout'):return account.handle(self,data)
+   if not account.logged_in(self):return self.send({'error':'请重新登录'},401)
    if self.path=='/environment':
     action=data.get('action','check')
     if action not in ('check','install','login','status'):raise ValueError('未知操作')
