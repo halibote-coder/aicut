@@ -118,7 +118,7 @@ def identify(folder,title,lines,visual,assets,main_hash,records):
     corroborated.update(n for n in legal if n in screen and n in paths)
     corroborated.update(n for n in visible if n in path_names or n in media)
     corroborated.update(n for n in media & path_names if n in text or n in named)
-    corroborated.update(same)
+    # A matching master is not independent evidence of a customer.
     conflicts=declarations|path_names|visible|named|media|same|legal
     if len(conflicts)>1:return '', '多处身份线索冲突'
     if len(corroborated)!=1:return '', '缺少相互印证的身份线索'
@@ -131,19 +131,26 @@ def identify(folder,title,lines,visual,assets,main_hash,records):
 def route(job,folder,title,main,others,seg,ff,old,main_hash):
     state=read(job/'state.json')
     entries=list(completed(job.parent))
-    assets=sorted({digest(p) for p in others[:32]})
+    ordered=[digest(p) for p in others[:32]]
+    assets=sorted(set(ordered))
     visual=visual_text(ff,main,seg,job/'参考封面.jpg')
     name,reason=identify(folder,title,[s[2] for s in seg],visual,assets,main_hash,entries)
+    blocked='冲突' in reason
     if old:
         prior=record(old)
+        if blocked and not prior.get('blocked'):
+            raise ValueError('客户线索冲突，请新建独立作品，防止带入原版信息')
+        blocked=blocked or prior.get('blocked',False) or (old/'隔离记忆').exists() or '冲突' in prior.get('reason','')
         if prior.get('main') and prior['main']!=main_hash:
             raise ValueError('主口播已更换，为避免带入上一版客户信息，请作为新作品制作')
         if not prior or (old/'隔离记忆').exists() or not prior.get('trusted'):
             name,reason='','旧版没有可靠客户归属，仅沿用当前项目'
+        elif not name and prior.get('main')==main_hash and not blocked:
+            name,reason=prior['name'],'同主片改稿，沿用已确认客户'
         elif name!=prior.get('name'):
             raise ValueError('客户线索与上一版冲突，请作为新作品制作，避免混入旧客户内容')
     key='client-'+hashlib.sha256(name.encode()).hexdigest() if name else 'isolated-'+job.name
-    item=dict(name=name,trusted=bool(name),profile=key,reason=reason,assets=assets,main=main_hash)
+    item=dict(name=name,trusted=bool(name),profile=key,reason=reason,assets=assets,orderedAssets=ordered,main=main_hash,blocked=blocked)
     write(job/'客户识别.json',item)
     state['profile']=key
     if name and not old and state.get('mode')=='auto':

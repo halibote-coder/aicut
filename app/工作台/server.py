@@ -318,8 +318,11 @@ class H(BaseHTTPRequestHandler):
     from customer_identity import record
     identity=record(path)
     isolated=(path/'隔离记忆').exists()
-    summary='已隔离' if isolated else (identity.get('name') or '独立项目')+' · '+identity.get('reason','旧任务未分配')
-    return self.send(dict(customer=summary,canIsolate=bool(identity.get('trusted') and not isolated),thread=events.get('thread.started',{}).get('thread_id'),done='turn.completed' in events,prompt=readfile('请求.txt'),reply=readfile('决策.txt'),applied=readfile('执行.json'),image=(path/'素材索引.jpg').exists()))
+    summary='已隔离' if isolated else (identity.get('name') or '未确认客户')+' · '+identity.get('reason','旧任务未分配')
+    from customer_identity import read
+    comparison=read(path/'剪法对比.json')
+    if comparison.get('note'):summary+=' · '+comparison['note']
+    return self.send(dict(customer=summary,selectedSummary=comparison.get('summary',''),canIsolate=bool(identity.get('main') and not isolated),thread=events.get('thread.started',{}).get('thread_id'),done='turn.completed' in events,prompt=readfile('请求.txt'),reply=readfile('决策.txt'),applied=readfile('执行.json'),image=(path/'素材索引.jpg').exists()))
    name=pick() if self.path=='/pick' else data.get('dir','').strip().strip('"')
    parent=None
    if self.path=='/revise':

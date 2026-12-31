@@ -19,19 +19,29 @@ def history(job,brief,save=False):
  item=record(job)
  if not item.get('trusted') or (job/'隔离记忆').exists():return ''
  if save:
-  if re.search('仅本次|这次只|仅这次|不记住|不要记住|本次|这条|这次|忽略历史|恢复默认',brief):return ''
-  write(job/'记忆事件.json',dict(values=prefs(brief),sticky=bool(re.search('以后|默认|每次|今后|一直|记住',brief))))
+  if re.search('不记住|不要记住|忽略历史|恢复默认',brief):return ''
+  values={};sticky=set();scope='ordinary'
+  for clause in re.split('[，,。！？；;\\n]',brief):
+   if re.search('仅本次|本次|这条|这次|本条',clause):scope='local'
+   elif re.search('以后|默认|每次|今后|一直|记住',clause):scope='sticky'
+   if scope=='local':continue
+   for k,v in prefs(clause).items():
+    if not v:continue
+    values[k]=v
+    if scope=='sticky':sticky.add(k)
+  if values:write(job/'记忆事件.json',dict(values=dict(sorted(values.items())),stickyKeys=sorted(sticky)))
   return ''
- if re.search('忽略历史|重新随机|恢复默认',brief):return ''
+ if re.search('忽略历史|重新随机|恢复默认|不参考历史',brief):return ''
  current=prefs(brief)
  db={}
- for other,r in completed(job.parent):
+ entries=sorted(completed(job.parent),key=lambda pair:(read(pair[0]/'state.json').get('queuedAt',0),pair[0].name))
+ for other,r in entries:
   if other==job or r['profile']!=item['profile']:continue
   event=read(other/'记忆事件.json')
-  family=read(other/'state.json').get('family') or other.name
+  family=r.get('main') or read(other/'state.json').get('family') or other.name
   for k,v in event.get('values',{}).items():
    if not v:continue
    if k not in db or db[k][0]!=v:db[k]=(v,set())
    db[k][1].add(family)
-   if event.get('sticky'):db[k][1].add('*')
+   if event.get('sticky') or k in event.get('stickyKeys',[]):db[k][1].add('*')
  return '。'.join(v for k,(v,ids) in db.items() if k not in current and ('*' in ids or len(ids)>=2))

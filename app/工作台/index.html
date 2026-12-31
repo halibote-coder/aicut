@@ -27,7 +27,7 @@ main{max-width:1230px}.grid{align-items:start}.right .stage{min-height:475px}.fi
 <section class=right><div class=row><h2>成片预览</h2><span class=tag id=state>示例成片</span></div>
 <div class=stage><video controls playsinline preload=metadata></video><div id=progress hidden><b id=pct></b><progress max=100></progress><span id=step></span></div></div>
 <details hidden id=coverBox style="padding:10px 0"><summary style="cursor:pointer">查看封面　·　竖屏 JPG</summary><img id=poster alt="成片封面" style="display:block;width:220px;margin:12px auto;border-radius:10px"><a id=saveCover download>下载高清封面 JPG</a></details><button id=revise class=help hidden style="margin:12px 0">二次修改　↗</button><button id=queueAction class=help hidden style="margin:12px 0"></button><div id=caption></div><div class=controls><a id=mp4 download>↓　下载成片 MP4</a><a id=zip download>↓　剪映草稿 ZIP</a></div></section></div>
-<div id=history><div class=row><h2>制作队列与作品</h2><small id=queueCount aria-live=polite>保存在这台电脑上</small></div><div id=list></div></div><details id=trace style="margin:20px 0;padding:18px;background:white;border-radius:16px"><summary style="cursor:pointer"><b>Codex 剪辑记录</b>　<span id=traceState>选择任务查看</span></summary><p id=reason></p><button class=help id=isolate hidden>排除此项目的客户记忆</button><pre id=traceBody style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;font:inherit"></pre></details>
+<div id=history><div class=row><h2>制作队列与作品</h2><small id=queueCount aria-live=polite>保存在这台电脑上</small></div><div id=list></div></div><details id=trace style="margin:20px 0;padding:18px;background:white;border-radius:16px"><summary style="cursor:pointer"><b>Codex 剪辑记录</b>　<span id=traceState>选择任务查看</span></summary><p id=reason></p><button class=help id=isolate hidden>排除此作品及改稿的记忆</button><pre id=traceBody style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;font:inherit"></pre></details>
 </main>
 <dialog><div class=row><h2>使用说明 · v__VERSION__</h2><button class=help onclick="this.closest('dialog').close()">关闭</button></div><p>① 请在安装工作台的电脑上登录 Codex。一次提交一条，可连续提交，自动按顺序制作。排队期间请勿移动或替换素材。每次只选一个项目目录，主视频名包含「口播」优先，否则使用体积最大的视频。最多取前 32 条辅助视频做画面索引。</p><p>② 确认主视频，选择封面方式，按提示填写标题。每次制作使用当前 Codex 账号额度。制作时请勿关机。</p><p>③ 完成后请先检查字幕和选镜。下载 ZIP 后解压，运行工程内的「导入草稿.ps1」，填入剪映设置里的草稿目录。下载地址仅限本机。</p></dialog>
 <dialog id=revision><div class=row><h2>二次修改</h2><button class=help onclick="this.closest('dialog').close()">取消</button></div>
@@ -121,17 +121,17 @@ $('#pick').onclick=()=>inspect('pick');$('#path').onchange=()=>inspect('inspect'
 $('#go').onclick=async()=>{if(submitting)return;let dir=$('#path').value.trim(),title=$('#title').value.trim();if(!dir||(!title&&needsTitle(modes.ref))){$('#error').textContent=!dir?'请选择素材文件夹':'请填写封面标题';return}submitting=true;$('#go').disabled=true;try{if(cache!==dir){await inspect('inspect');if(cache!==$('#path').value)return}let r=await post('start',{dir,title,mode:modes.ref,taskNo:$('#taskNo').value.trim(),reference:await reference('ref'),remember:$('#remember').checked,brief:$('#brief').value});$('#brief').value='';$('#path').value='';cache='';$('#meta').textContent='已提交，可选择下一条素材';$('#title').value='';$('#num').textContent='0 / 12';$('#taskNo').value='';resetRef('ref');$('#remember').checked=false;choose('ref','auto');selected=r.id;await refresh()}catch(e){$('#error').textContent=e.message}finally{submitting=false;$('#go').disabled=submitting||!envReady}}
 $('#isolate').onclick=async()=>{
  const id=selected
- if(!confirm('将本项目所有版本从今后的客户识别、偏好和剪辑历史中排除？已有成片不受影响。'))return
+ if(!confirm('将当前作品及其改稿从今后的客户识别、偏好和同主片历史中排除？已有成片不受影响。'))return
  try{await post('isolate',{id});await trace(id)}catch(e){alert(e.message)}
 }
 async function trace(id){
  $('#isolate').hidden=true
  const r=await post('trace',{id});if(id!==selected)return
  $('#traceState').textContent=r.done?'已收到回复':r.thread?'会话已启动':r.reply?'已保存回复':r.prompt?'正在连接':'暂无调用记录'
- try{$('#reason').textContent=JSON.parse(r.reply).summary||''}catch{$('#reason').textContent=''}
+ try{$('#reason').textContent=r.selectedSummary||JSON.parse(r.reply).summary||''}catch{$('#reason').textContent=''}
  const pretty=s=>{try{return JSON.stringify(JSON.parse(s),null,2)}catch{return s}}
  $('#isolate').hidden=!r.canIsolate
- $('#traceBody').textContent=['客户记忆 · '+r.customer,'后台 CLI 会话  '+(r.thread||'暂无编号'),'Codex 回复',pretty(r.reply)||'暂无回复','实际执行的剪辑方案',pretty(r.applied)||'暂无记录','请求正文'+(r.image?'（附素材索引图）':''),r.prompt||'未保存请求正文'].join('\n\n')
+ $('#traceBody').textContent=['记忆与剪法 · '+r.customer,'后台 CLI 会话  '+(r.thread||'暂无编号'),'Codex 回复',pretty(r.reply)||'暂无回复','实际执行的剪辑方案',pretty(r.applied)||'暂无记录','请求正文'+(r.image?'（附素材索引图）':''),r.prompt||'未保存请求正文'].join('\n\n')
 }
 let source=null,folder=''
 $('#relink').onclick=async()=>{try{const r=await post('pick');if(r.dir){folder=r.dir;$('#sourcePath').textContent=r.dir}}catch(e){$('#revisionError').textContent=e.message}}

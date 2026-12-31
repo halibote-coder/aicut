@@ -9,14 +9,14 @@ def choose(job,brief,title,decision,previous):
  rng=random.SystemRandom()
  options={'温暖':(0,'KaiTi','FFDA94',['渐显','生长']),'商务':(1,'Source Han Serif CN Heavy','92DBFF',['向右露出','缩小 II']),'活力':(2,'Microsoft YaHei','FFCF55',['弹入','放大'])}
  old=previous or {}
- from customer_identity import completed,record,read
- item=record(job)
+ from customer_identity import read
+ from project_memory import related
  looks=[]
- if item.get('trusted'):
-  for p,r in reversed(list(completed(job.parent))):
-   if r['profile']==item['profile'] and p!=job:
-    looks.append(read(p/'风格.json'))
-    if len(looks)==2:break
+ if not previous and not re.search('忽略历史|恢复默认|重新随机|不参考历史|沿用原|保持原',brief):
+  for p,r,same in related(job):
+   look=read(p/'风格.json')
+   if look:looks.append(look)
+   if len(looks)==2:break
  last=dict(looks[0],previous=looks[1] if len(looks)>1 else {}) if looks else {}
  def pick(items,k):
   recent=[last.get(k),last.get('previous',{}).get(k)]
