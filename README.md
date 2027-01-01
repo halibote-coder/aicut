@@ -1,6 +1,6 @@
 # Aicut · 映织口播工作台
 
-Windows x64 本地口播剪辑。新用户下载 [Windows x64 通用安装包](https://github.com/halibote-coder/aicut/releases/download/v1.0.24/Yingzhi-Setup-1.0.24-x64.exe)，选择空目录安装，老用户启动时自动获取签名更新。通用安装包包含离线语音模型，更新包包含原创和授权音乐、排版参数和短音效。请勿公开客户任务或个人账户数据。
+Windows x64 本地口播剪辑。新用户下载 [Windows x64 通用安装包](https://github.com/halibote-coder/aicut/releases/download/v1.0.38/Yingzhi-Setup-1.0.38-x64.exe)，选择空目录安装，老用户启动时自动获取签名更新。通用安装包包含离线语音模型，更新包包含原创和授权音乐、排版参数和短音效。请勿公开客户任务或个人账户数据。
 
 安装前请安装并登录 Codex CLI。桌面快捷方式启动本机 18768 端口，在桌面窗口打开工作台。标题、口播转写、适用的客户记忆和插镜索引会交给用户自己的 Codex 账号处理。请先确认素材使用授权及数据处理要求。
 
